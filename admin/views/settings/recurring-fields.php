@@ -3,6 +3,14 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+// PB-1114: PIX as a recurring method is available for Vindi only; credit card remains the (only) default.
+$rmRecurringPaymentOptions = [
+    'cc' => __('Cartão de Crédito', 'pagbank-connect'),
+];
+if (RM_PagBank\Connect\Recurring\RecurringPix::storeSupportsRecurringPix()) {
+    $rmRecurringPaymentOptions['pix'] = __('PIX', 'pagbank-connect');
+}
+
 return array(
     [
         'title' => esc_html( __( 'Configurações de Recorrência', 'pagbank-connect' ) ),
@@ -44,26 +52,33 @@ return array(
         'type'        => 'multiselect',
         'class' => 'recurring_attr wc-enhanced-select',
 		'default' => 'cc',
-		'options'	=> [
-			'cc' => __('Cartão de Crédito', 'pagbank-connect'),
-//          Coming soon
-//			'pix' => __('PIX', 'pagbank-connect'),
-//			'boleto' => __('Boleto', 'pagbank-connect'),
-		]
+		'options'	=> $rmRecurringPaymentOptions,
+		'desc_tip'  => esc_html(__('Com PIX, o cliente recebe um e-mail com um link para gerar o código PIX antes de cada vencimento. Nenhum pedido é criado antes do clique.', 'pagbank-connect')),
 	],
-//  Coming soon
-//	[
-//		'id'          => 'woocommerce_rm-pagbank-recurring_notice_days',
-//		'title'       => __( 'Notificar X dias antes', 'pagbank-connect' ),
-//		'type'        => 'number',
-//        'visible'     => false,
-//		'description' => __( 'Quantos dias antes do vencimento da assinatura o cliente deve ser notificado por e-mail? (Válido para Boleto e Pix)', 'pagbank-connect' ),
-//		'default'     => 3,
-//		'custom_attributes' => [
-//			'min' => 1,
-//			'max' => 30,
-//		],
-//	],
+	[
+		'id'          => 'woocommerce_rm-pagbank-recurring_notice_days',
+		'title'       => __( 'Notificar X dias antes', 'pagbank-connect' ),
+		'type'        => 'number',
+		'class'       => 'rm-pagbank-recurring-pix-field',
+		'desc_tip'    => esc_html(__( 'Quantos dias antes do vencimento da assinatura o cliente deve receber o e-mail com o link para gerar o código PIX.', 'pagbank-connect' )),
+		'default'     => 3,
+		'custom_attributes' => [
+			'min' => 1,
+			'max' => 30,
+		],
+	],
+	[
+		'id'          => 'woocommerce_rm-pagbank-recurring_pix_grace_days',
+		'title'       => __( 'Dias de carência (PIX)', 'pagbank-connect' ),
+		'type'        => 'number',
+		'class'       => 'rm-pagbank-recurring-pix-field',
+		'desc_tip'    => esc_html(__( 'Se o PIX não for pago até o vencimento, a assinatura fica suspensa. Passados estes dias sem pagamento, ela é cancelada.', 'pagbank-connect' )),
+		'default'     => 3,
+		'custom_attributes' => [
+			'min' => 1,
+			'max' => 30,
+		],
+	],
     [
         'id'          => 'woocommerce_rm-pagbank-recurring_process_frequency',
         'title'       => __( 'Frequência de Processamento', 'pagbank-connect' ),

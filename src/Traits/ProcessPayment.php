@@ -307,6 +307,12 @@ trait ProcessPayment
                 return;
             }
 
+            // PB-1114: recurring PIX has its own status handling (pending/expired PIX must not change the subscription).
+            if (\RM_PagBank\Connect\Recurring\RecurringPix::isPixSubscription($subscription)) {
+                \RM_PagBank\Connect\Recurring\RecurringPix::handleChildOrderUpdate($subscription, $order);
+                return;
+            }
+
             if ($status == 'DECLINED' && $charge["recurring"]["type"] == 'SUBSEQUENT') {
                 $canRetry = wc_string_to_bool(Params::getRecurringConfig('recurring_retry_charge', 'yes'));
                 $shouldBeStatus = $canRetry ? 'SUSPENDED' : $shouldBeStatus;

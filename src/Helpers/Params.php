@@ -705,7 +705,7 @@ class Params
         $recurring = $recurringHelper->isCartRecurring();
         
         if ($recurring){
-            return in_array($method, Params::getRecurringConfig('recurring_payments'));
+            return in_array($method, \RM_PagBank\Connect\Recurring\RecurringPix::acceptedMethods(), true);
         }
 
         return Params::getConfig($method . '_enabled') == 'yes';

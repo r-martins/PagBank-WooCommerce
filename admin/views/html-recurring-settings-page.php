@@ -43,3 +43,27 @@ if (!defined('ABSPATH')) {
         <a href="<?php echo admin_url( 'admin.php?page=wc-settings&tab=checkout&section=rm-pagbank-integrations' ) ?>#tab-integrations" class="nav-tab"><?php esc_html_e('Integrações', 'pagbank-connect') ?></a>
     </nav>
 </fieldset>
+<script>
+// PB-1114: PIX related fields are only shown when PIX is selected as an accepted recurring method.
+(function () {
+    function toggle() {
+        var select = document.getElementById('woocommerce_rm-pagbank-recurring_payments');
+        if (!select) { return; }
+        var hasPix = Array.prototype.some.call(select.selectedOptions, function (option) {
+            return option.value === 'pix';
+        });
+        document.querySelectorAll('.rm-pagbank-recurring-pix-field').forEach(function (field) {
+            var row = field.closest('tr');
+            if (row) { row.style.display = hasPix ? '' : 'none'; }
+        });
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        var select = document.getElementById('woocommerce_rm-pagbank-recurring_payments');
+        toggle();
+        if (select) {
+            select.addEventListener('change', toggle);
+            if (window.jQuery) { window.jQuery(select).on('change select2:select select2:unselect', toggle); }
+        }
+    });
+})();
+</script>
