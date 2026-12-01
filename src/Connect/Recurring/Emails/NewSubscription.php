@@ -27,7 +27,7 @@ if ( ! class_exists( 'NewSubscription', false ) ) :
 		 */
 		public function __construct() {
 			$this->id             = 'pagbank_new_sub';
-			$this->title          = __( 'PagBank - Nova Assinatura', 'pagbank-connect' );
+			$this->title          = __( 'PB Integrações - Nova Assinatura', 'pagbank-connect' );
 			$this->description    = __( 'Email enviado quando uma assinatura é criada.', 'pagbank-connect' );
             $this->template_base  = WC_PAGSEGURO_CONNECT_BASE_DIR . '/src/templates/';
 			$this->template_html  = 'emails/new-subscription.php';

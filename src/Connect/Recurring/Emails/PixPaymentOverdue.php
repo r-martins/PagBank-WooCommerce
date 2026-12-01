@@ -21,7 +21,7 @@ if ( ! class_exists( 'PixPaymentOverdue', false ) ) :
         }
 
         protected function emailTitle(): string {
-            return __( 'PagBank - Pagamento PIX pendente (assinatura suspensa)', 'pagbank-connect' );
+            return __( 'PB Integrações - Pagamento PIX pendente (assinatura suspensa)', 'pagbank-connect' );
         }
 
         protected function emailDescription(): string {

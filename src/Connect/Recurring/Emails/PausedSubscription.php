@@ -27,7 +27,7 @@ if ( ! class_exists( 'PausedSubscription', false ) ) :
 		 */
 		public function __construct() {
 			$this->id             = 'pagbank_canceled_sub';
-			$this->title          = __( 'PagBank - Assinatura Pausada', 'pagbank-connect' );
+			$this->title          = __( 'PB Integrações - Assinatura Pausada', 'pagbank-connect' );
 			$this->description    = __( 'Email enviado quando uma assinatura é pausada.', 'pagbank-connect' );
             $this->template_base  = WC_PAGSEGURO_CONNECT_BASE_DIR . '/src/templates/';
 			$this->template_html  = 'emails/paused-subscription.php';

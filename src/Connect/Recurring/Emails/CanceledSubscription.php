@@ -27,7 +27,7 @@ if ( ! class_exists( 'CanceledSubscription', false ) ) :
 		 */
 		public function __construct() {
 			$this->id             = 'pagbank_canceled_sub';
-			$this->title          = __( 'PagBank - Assinatura Cancelada', 'pagbank-connect' );
+			$this->title          = __( 'PB Integrações - Assinatura Cancelada', 'pagbank-connect' );
 			$this->description    = __( 'Email enviado quando uma assinatura é cancelada.', 'pagbank-connect' );
             $this->template_base  = WC_PAGSEGURO_CONNECT_BASE_DIR . '/src/templates/';
 			$this->template_html  = 'emails/canceled-subscription.php';

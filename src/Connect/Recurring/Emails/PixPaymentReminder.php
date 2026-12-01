@@ -19,7 +19,7 @@ if ( ! class_exists( 'PixPaymentReminder', false ) ) :
         }
 
         protected function emailTitle(): string {
-            return __( 'PagBank - Lembrete de pagamento PIX da assinatura', 'pagbank-connect' );
+            return __( 'PB Integrações - Lembrete de pagamento PIX da assinatura', 'pagbank-connect' );
         }
 
         protected function emailDescription(): string {
