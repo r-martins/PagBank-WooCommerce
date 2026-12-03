@@ -133,8 +133,7 @@ return [
 		'type'              => 'number',
 		'description'       => __(
 			'Valor inteiro sem decimais. Exemplo: 10 para R$ 10,00 <br/><small>Neste exemplo, um pedido '
-			.'de R$100 poderá ser parcelado em 10x sem juros.<br/>Taxa padrão de juros: '
-			.'2,99% a.m (consulte valor atualizado).</small>',
+			.'de R$100 poderá ser parcelado em 10x sem juros.</small>',
 			'pagbank-connect'
 		),
 		'default'           => 50,
