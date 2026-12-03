@@ -84,11 +84,13 @@ if ( ! class_exists( 'PausedSubscription', false ) ) :
 				$order = wc_get_order( $subscription->initial_order_id );
 			}
 
+			$this->recipient = '';
+
 			if ( is_a( $order, 'WC_Order' ) ) {
 				$this->object                                    = $order;
 				$this->placeholders['{order_billing_full_name}'] = $this->object->get_formatted_billing_full_name();
                 // Other settings.
-                $this->recipient = $this->get_option( 'recipient', $this->object->get_billing_email() );
+                $this->recipient = $this->resolveRecipient( $order );
 			}
 
             $this->subscription = $subscription;

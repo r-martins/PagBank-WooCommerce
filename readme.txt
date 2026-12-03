@@ -5,7 +5,7 @@ Donate link: https://github.com/sponsors/r-martins
 Requires at least: 4.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 5.1.10
+Stable tag: 5.1.11
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 Receba no PagBank, MercadoPago ou outro banco com PIX, Cartão de Crédito, Recorrência + Envio Fácil com Taxas Ainda Menores a partir de 0,60%.
@@ -226,6 +226,9 @@ A confirmação é exibida ainda na tela de sucesso, e pode opcionalmente dispar
 Sim! Você pode [configurar descontos percentuais ou fixos](https://ajuda.pbintegracoes.com/hc/pt-br/articles/19945430928909-Oferecer-Desconto-Pix-e-Boleto) para PIX e Boleto diretamente nas configurações do plugin.
 
 == Changelog ==
+
+= 5.1.11 =
+* Correção: os e-mails de assinatura (suspensa, cancelada, nova e pausada) podiam ser enviados para o e-mail de outro cliente quando o campo "Destinatário(s)" do e-mail estava vazio. Agora cada e-mail vai para o cliente da própria assinatura. Se o campo estiver preenchido, os e-mails continuam indo para o endereço configurado.
 
 = 5.1.10 =
 * Segurança: no checkout Vindi, o `payment_profile_id` enviado no formulário só é aceito se foi criado na sessão atual ou pertencer a um cartão salvo do usuário logado (impede explorar possível cobrança com perfil de outro cliente).
