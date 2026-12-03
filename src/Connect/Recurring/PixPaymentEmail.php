@@ -63,6 +63,8 @@ abstract class PixPaymentEmail extends RecurringEmails
     {
         $this->setup_locale();
 
+        $this->recipient = '';
+
         $order = wc_get_order($subscription->initial_order_id);
         if ($order instanceof WC_Order) {
             $this->object = $order;
