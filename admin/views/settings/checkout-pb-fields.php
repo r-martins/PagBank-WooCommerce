@@ -148,9 +148,10 @@ return [
 		'title'             => __( 'Máximo de parcelas sem juros', 'pagbank-connect' ),
 		'type'              => 'number',
 		'description'       => __(
-			'Opcional. Deixe vazio para não limitar.<br/><small>Exemplo: com valor mínimo da parcela de R$100 e '
-			.'máximo de 3, um pedido de R$250 parcela em até 2x sem juros e um pedido de R$800 em até 3x sem '
-			.'juros. Acima disso, o comprador paga os juros (respeitando o limite de parcelas abaixo).</small>',
+			'Opcional. Deixe vazio para não limitar.<br/><small>Exemplo: com valor mínimo da parcela de R$100 '
+			.'e máximo de 3,<br/>um pedido de R$250 parcela em até 2x sem juros e um pedido de R$800 em até 3x '
+			.'sem juros.<br/>Acima disso, o comprador paga os juros (respeitando o limite de parcelas '
+			.'abaixo).</small>',
 			'pagbank-connect'
 		),
 		'default'           => '',
