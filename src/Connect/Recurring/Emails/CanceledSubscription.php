@@ -89,6 +89,8 @@ if ( ! class_exists( 'CanceledSubscription', false ) ) :
 			}
             
             $this->placeholders['{subscription_id}'] = $subscription->id;
+            // PB-1114: assunto e cabeçalho usam {subscription_number}, que nunca era preenchido no disparo (saía "#" vazio).
+            $this->placeholders['{subscription_number}'] = $subscription->id;
             $this->placeholders['{next_bill_at}'] = gmdate('d/m/Y', strtotime($subscription->next_bill_at));
             $this->placeholders['{canceled_at}'] = '';
             if (isset($subscription->canceled_at)) {
