@@ -6,6 +6,28 @@ use WC_Email;
 
 class RecurringEmails extends WC_Email
 {
+    /**
+     * Destinatário do e-mail de assinatura.
+     *
+     * Usa o campo "Recipient(s)" quando preenchido; senão, o e-mail de cobrança do pedido.
+     * Não grava o fallback em $this->settings: WC_Settings_API::get_option() faz isso na
+     * primeira chamada e, numa mesma requisição (loop do cron), as chamadas seguintes
+     * reutilizariam o e-mail do primeiro cliente.
+     *
+     * @param mixed $order Pedido da assinatura.
+     * @return string
+     */
+    protected function resolveRecipient($order): string
+    {
+        // PB-1115: nunca reaproveitar o destinatário de um disparo anterior na mesma requisição.
+        $configured = trim((string) $this->get_option('recipient'));
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        return $order instanceof \WC_Order ? (string) $order->get_billing_email() : '';
+    }
+
     public function mergePlaceholders(stdClass $subscription)
     {
         foreach ($subscription as $key => $value)
