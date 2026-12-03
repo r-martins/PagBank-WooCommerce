@@ -750,6 +750,10 @@ class Connect
                 suspended_reason text NULL,
                 next_bill_at datetime NOT NULL,
                 payment_info text NULL,
+                pix_link_hash varchar(64) NULL,
+                pix_link_expires_at datetime NULL,
+                pix_notified_for datetime NULL,
+                pix_pending_order_id int NULL,
                 PRIMARY KEY  (id),
                 UNIQUE KEY initial_order_id (initial_order_id)
             ) $charset;";
@@ -995,6 +999,24 @@ class Connect
             }
             update_option('pagbank_db_version', '5.0.0');
         }
+
+        // PB-1114: columns used by recurring PIX (payment link e-mail + generated cycle order).
+        if (version_compare((string) get_option('pagbank_db_version'), '5.2.0', '<')) {
+            if (self::tableExists($recurringTable)) {
+                $pixColumns = [
+                    'pix_link_hash'       => 'varchar(64) NULL',
+                    'pix_link_expires_at' => 'datetime NULL',
+                    'pix_notified_for'    => 'datetime NULL',
+                    'pix_pending_order_id' => 'int NULL',
+                ];
+                foreach ($pixColumns as $column => $definition) {
+                    if ($wpdb->get_var("SHOW COLUMNS FROM $recurringTable LIKE '$column'") !== $column) {
+                        $wpdb->query("ALTER TABLE $recurringTable ADD COLUMN $column $definition");
+                    }
+                }
+                update_option('pagbank_db_version', '5.2.0');
+            }
+        }
     }
 
     public static function uninstall()
@@ -1086,6 +1108,11 @@ class Connect
                 $cc = new StandaloneCc();
                 $cc->id = $ccId;
                 $out[$ccId] = $cc;
+            }
+            // PB-1114: PIX only when selected in the recurring settings (Vindi only).
+            $pixId = Connect::DOMAIN . '-pix';
+            if (isset($gateways[$pixId]) && Connect\Recurring\RecurringPix::isAcceptedForCart()) {
+                $out[$pixId] = $gateways[$pixId];
             }
             // Checkout PB only when recurrence maps to API MONTH|YEAR length 1.
             if (
@@ -1267,6 +1294,10 @@ class Connect
     protected static function addDiscountAsFeeForMethod($cart, string $method): void
     {
         if (function_exists('is_cart') && is_cart()) {
+            return;
+        }
+        // PB-1114: the PIX discount would be baked into the recurring amount of every next cycle.
+        if ((new Recurring())->isCartRecurring($cart)) {
             return;
         }
         $config = [

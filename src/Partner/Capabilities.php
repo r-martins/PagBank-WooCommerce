@@ -81,6 +81,14 @@ class Capabilities
         return true;
     }
 
+    /**
+     * PB-1114: recurring PIX (payment link e-mail, order created on click). Vindi only.
+     */
+    public function hasRecurringPix(): bool
+    {
+        return $this->detector->isVindi();
+    }
+
     private function probeVindi3ds(): bool
     {
         $cacheKey = 'pagbank_vindi_3ds_' . $this->detector->fingerprint();

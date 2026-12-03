@@ -27,7 +27,7 @@ if ( ! class_exists( 'CanceledSubscription', false ) ) :
 		 */
 		public function __construct() {
 			$this->id             = 'pagbank_canceled_sub';
-			$this->title          = __( 'PagBank - Assinatura Cancelada', 'pagbank-connect' );
+			$this->title          = __( 'PB Integrações - Assinatura Cancelada', 'pagbank-connect' );
 			$this->description    = __( 'Email enviado quando uma assinatura é cancelada.', 'pagbank-connect' );
             $this->template_base  = WC_PAGSEGURO_CONNECT_BASE_DIR . '/src/templates/';
 			$this->template_html  = 'emails/canceled-subscription.php';
@@ -91,6 +91,8 @@ if ( ! class_exists( 'CanceledSubscription', false ) ) :
 			}
             
             $this->placeholders['{subscription_id}'] = $subscription->id;
+            // PB-1114: assunto e cabeçalho usam {subscription_number}, que nunca era preenchido no disparo (saía "#" vazio).
+            $this->placeholders['{subscription_number}'] = $subscription->id;
             $this->placeholders['{next_bill_at}'] = gmdate('d/m/Y', strtotime($subscription->next_bill_at));
             $this->placeholders['{canceled_at}'] = '';
             if (isset($subscription->canceled_at)) {

@@ -90,6 +90,36 @@ class RecurringOrder
             }
         }
 
+        $order = $this->buildChildOrder($initialOrder);
+
+        try {
+            $this->processSubscriptionPayment($order, $subscription);
+        } catch (\Exception $e) {
+            do_action('pagbank_recurring_failed_process_subscription_payment', $subscription, $order, $e);
+        }
+
+        $recHelper = new Recurring();
+        $canContinue = $recHelper->hasSubscriptionChargeRemaining($subscription);
+        if (!$canContinue) {
+            $recurring = new \RM_PagBank\Connect\Recurring();
+            $recurring->completeSubscription($subscription);
+        }
+    }
+
+    /**
+     * Builds and saves the child (cycle) order of the subscription, copying items, addresses and metadata from
+     * the initial order. It does not charge the order.
+     *
+     * PB-1114: extracted from createRecurringOrderFromSub so recurring PIX can create the order on demand.
+     *
+     * @param WC_Order $initialOrder
+     *
+     * @return WC_Order
+     * @throws WC_Data_Exception
+     */
+    public function buildChildOrder(WC_Order $initialOrder): WC_Order
+    {
+        $subscription = $this->subscription;
         $recHelper = new Recurring();
 
         // calculate total before new order creation
@@ -163,17 +193,7 @@ class RecurringOrder
 
         $order->save();
 
-        try {
-            $this->processSubscriptionPayment($order, $subscription);
-        } catch (\Exception $e) {
-            do_action('pagbank_recurring_failed_process_subscription_payment', $subscription, $order, $e);
-        }
-
-        $canContinue = $recHelper->hasSubscriptionChargeRemaining($subscription);
-        if (!$canContinue) {
-            $recurring = new \RM_PagBank\Connect\Recurring();
-            $recurring->completeSubscription($subscription);
-        }
+        return $order;
     }
     
 
@@ -270,7 +290,10 @@ class RecurringOrder
                 $recurring->suspendForPartnerMismatch($subscription);
                 throw $e;
             }
-            $recurring->cancelSubscription($subscription, $e->getMessage(), 'FAILURE');
+            // PB-1114: a failed PIX generation must not cancel the subscription; the customer can try again.
+            if ($payment_method !== 'pix') {
+                $recurring->cancelSubscription($subscription, $e->getMessage(), 'FAILURE');
+            }
             throw $e;
         }
         $method->process_response($order, $resp);

@@ -107,6 +107,9 @@ class Recurring
         add_action('pagbank_recurring_subscription_update_payment_method', [$this, 'subscriptionUpdatePayment'], 10, 1);
         add_action('pagbank_recurring_subscription_payment_method_changed', [$this, 'subscriptionMaybeChargeAndUpdate'], 10, 1);
         add_action('admin_notices', [$this,'showMessegesTransient'], 10, 2);
+
+        // PB-1114: recurring PIX (payment link by e-mail, order created on click)
+        Recurring\RecurringPix::register();
     }
 
     public static function showMessegesTransient()
@@ -613,6 +616,11 @@ class Recurring
         }
         $subscriptions = $wpdb->get_results($sql);
         foreach ($subscriptions as $subscription) {
+            // PB-1114: PIX is never charged automatically; the customer generates the code from the e-mail link.
+            if (Recurring\RecurringPix::isPixSubscription($subscription)) {
+                continue;
+            }
+
             // Verificação adicional antes de processar (proteção extra contra race conditions)
             if ($subscription->status == 'SUSPENDED' && (empty($subscription->retry_attempts_remaining) || $subscription->retry_attempts_remaining <= 0)) {
                 Functions::log(
@@ -813,6 +821,11 @@ class Recurring
             ];
         }
 
+        // PB-1114: PIX subscriptions have no card; mark the partner so they aren't seen as a PagBank/Vindi mismatch.
+        if ($isVindi && $paymentInfo['method'] === 'pix') {
+            $paymentInfo['partner'] = 'vindi';
+        }
+
         if ($isVindi && !empty($paymentInfo['card']['id'])) {
             $paymentInfo['partner'] = 'vindi';
             $vindiCustomerId = (int) OrderMeta::get($order, '_vindi_customer_id');
@@ -836,6 +849,8 @@ class Recurring
         $emails['RM_PagBank_New_Subscription'] = include __DIR__ . '/Recurring/Emails/NewSubscription.php';
         $emails['RM_PagBank_Paused_Subscription'] = include __DIR__ . '/Recurring/Emails/PausedSubscription.php';
         $emails['RM_PagBank_Suspended_Subscription'] = include __DIR__ . '/Recurring/Emails/SuspendedSubscription.php';
+        $emails['RM_PagBank_Pix_Payment_Reminder'] = include __DIR__ . '/Recurring/Emails/PixPaymentReminder.php';
+        $emails['RM_PagBank_Pix_Payment_Overdue'] = include __DIR__ . '/Recurring/Emails/PixPaymentOverdue.php';
         
         return $emails;
     }

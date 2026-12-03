@@ -146,6 +146,19 @@ class Pix extends WC_Payment_Gateway
             $payment_method = htmlspecialchars($_POST['payment_method'], ENT_QUOTES, 'UTF-8');
         }
 
+        // PB-1114: first payment of a recurring PIX subscription (the subscription is created when it is paid)
+        $recurringHelper = new \RM_PagBank\Helpers\Recurring();
+        if ($recurringHelper->isCartRecurring()) {
+            if (!\RM_PagBank\Connect\Recurring\RecurringPix::isAcceptedForCart()) {
+                throw new \Exception(__('PIX não está disponível para pagamentos recorrentes.', 'pagbank-connect'));
+            }
+            OrderMeta::set($order, '_recurring_initial', true);
+            $recurringTrialPeriod = $recurringHelper->getCartRecurringTrial();
+            if ($recurringTrialPeriod) {
+                OrderMeta::set($order, '_recurring_trial_length', $recurringTrialPeriod, false);
+            }
+        }
+
         // region Add note if customer changed payment method
         $this->handleCustomerChangeMethod($order, $payment_method);
         // endregion
