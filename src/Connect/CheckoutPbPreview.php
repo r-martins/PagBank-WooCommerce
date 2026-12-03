@@ -142,8 +142,8 @@ class CheckoutPbPreview
 
         $imax = self::previewMaxInstallments($snapshot);
         $q['imax'] = (string) $imax;
-        $ifree = self::previewMaxNoInterest($snapshot, $itemCents / 100);
-        if ($ifree > 0) {
+        $ifree = min(self::previewMaxNoInterest($snapshot, $itemCents / 100), $imax);
+        if ($ifree > 1) {
             $q['ifree'] = (string) $ifree;
         }
 
@@ -292,13 +292,13 @@ class CheckoutPbPreview
         if ($option === 'fixed') {
             return max(0, min(12, (int) self::cfg($snapshot, 'checkout_pb_installment_options_fixed', 3)));
         }
-        $minTotal = max(5, (int) self::cfg($snapshot, 'checkout_pb_installments_options_min_total', 50));
-        $installments = (int) floor($orderTotalReais / $minTotal);
-        if ($installments === 1) {
-            return 0;
-        }
-
-        return $installments > 12 ? 12 : $installments;
+        // PB-1084: same rule as the real checkout (min installment value + optional cap)
+        return Params::calculateMaxInstallmentsNoInterest(
+            $orderTotalReais,
+            (int) self::cfg($snapshot, 'checkout_pb_installments_options_min_total', 50),
+            (int) self::cfg($snapshot, 'checkout_pb_installments_options_max_no_interest', ''),
+            12
+        );
     }
 
     private static function discountToCents(string $configValue, int $itemCents): int

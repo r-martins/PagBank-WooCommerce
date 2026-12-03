@@ -62,6 +62,22 @@ return array(
             'max' => 99999,
         ],
     ],
+    // PB-1084: cap for the "min_total" mode
+    'cc_installments_options_max_no_interest'    => [
+        'title'             => __('Máximo de parcelas sem juros', 'pagbank-connect'),
+        'type'              => 'number',
+        'description'       => __(
+            'Opcional. Deixe vazio para não limitar.<br/><small>Exemplo: com valor mínimo da parcela de R$100 e '
+            .'máximo de 3, um pedido de R$250 parcela em até 2x sem juros e um pedido de R$800 em até 3x sem '
+            .'juros. Acima disso, o comprador paga os juros (respeitando o limite de parcelas abaixo).</small>',
+            'pagbank-connect'
+        ),
+        'default'           => '',
+        'custom_attributes' => [
+            'min' => 2,
+            'max' => 18,
+        ],
+    ],
     'cc_installments_options_limit_installments' => [
         'title'       => __('Limitar parcelas?', 'pagbank-connect'),
         'type'        => 'select',
