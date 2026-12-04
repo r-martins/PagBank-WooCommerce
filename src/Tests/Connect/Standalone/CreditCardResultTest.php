@@ -27,6 +27,30 @@ class CreditCardResultTest extends \WP_UnitTestCase
         $this->assertStringNotContainsString("'result' => \"fail\",", $source);
     }
 
+    public function testFailureResultClearsStaleNoticesInStoreApiRequests()
+    {
+        $originalUri = $_SERVER['REQUEST_URI'] ?? '';
+        $_SERVER['REQUEST_URI'] = '/' . rest_get_url_prefix() . '/wc/store/v1/checkout';
+
+        try {
+            wc_add_notice('Pagamento Recusado. teste', 'error');
+            $this->assertSame(1, wc_notice_count('error'));
+
+            $gateway = new \RM_PagBank\Connect\Standalone\CreditCard();
+            $method = new \ReflectionMethod($gateway, 'failureResult');
+            $method->setAccessible(true);
+            $result = $method->invoke($gateway, 'Pagamento Recusado. teste');
+
+            $this->assertSame('failure', $result['result']);
+            $this->assertSame('Pagamento Recusado. teste', $result['message']);
+            // Otherwise the next attempt fails cart validation (409) with this stale notice.
+            $this->assertSame(0, wc_notice_count('error'));
+        } finally {
+            $_SERVER['REQUEST_URI'] = $originalUri;
+            wc_clear_notices();
+        }
+    }
+
     public function testStoreApiThrowsGatewayMessageOnlyForFailureResult()
     {
         $message = 'Pagamento Recusado. Transação não processada. (20001).';
