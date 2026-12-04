@@ -375,7 +375,7 @@ class CreditCard extends WC_Payment_Gateway_CC
                                 );
                                 wc_add_notice($message, 'error');
                                 return [
-                                    'result' => 'fail',
+                                    'result' => 'failure',
                                     'redirect' => '',
                                     'message' => $message,
                                 ];
@@ -425,7 +425,7 @@ class CreditCard extends WC_Payment_Gateway_CC
                     } catch (\Exception $e) {
                         wc_add_notice($e->getMessage(), 'error');
                         return [
-                            'result' => 'fail',
+                            'result' => 'failure',
                             'redirect' => '',
                             'message' => $e->getMessage(),
                         ];
@@ -463,7 +463,7 @@ class CreditCard extends WC_Payment_Gateway_CC
                             'error'
                         );
                         return [
-                            'result' => 'fail',
+                            'result' => 'failure',
                             'redirect' => '',
                         ];
                     }
@@ -512,7 +512,7 @@ class CreditCard extends WC_Payment_Gateway_CC
                     } catch (\Exception $e) {
                         wc_add_notice($e->getMessage(), 'error');
                         return [
-                            'result' => 'fail',
+                            'result' => 'failure',
                             'redirect' => '',
                             'message' => $e->getMessage(),
                         ];
@@ -539,7 +539,7 @@ class CreditCard extends WC_Payment_Gateway_CC
                             );
                             wc_add_notice($message, 'error');
                             return [
-                                'result' => 'fail',
+                                'result' => 'failure',
                                 'redirect' => '',
                                 'message' => $message,
                             ];
@@ -617,7 +617,7 @@ class CreditCard extends WC_Payment_Gateway_CC
                     new WP_Error('invalid_payment_method', __('Método de pagamento inválido', 'pagbank-connect'))
                 );
                 return array(
-                    'result' => 'fail',
+                    'result' => 'failure',
                     'redirect' => '',
                 );
         }
@@ -667,7 +667,7 @@ class CreditCard extends WC_Payment_Gateway_CC
                 $message = 'Pagamento Recusado. ' . $additional_error;
                 wc_add_wp_error_notices(new WP_Error('api_error', $message));
                 return [
-                    'result' => 'fail',
+                    'result' => 'failure',
                     'redirect' => '',
                     'message' => $message
                 ];
