@@ -27,6 +27,54 @@ class CreditCardResultTest extends \WP_UnitTestCase
         $this->assertStringNotContainsString("'result' => \"fail\",", $source);
     }
 
+    /**
+     * PB-1117: a new card on a reused draft order must not be charged with the saved profile of an earlier attempt.
+     */
+    public function testNewCardIgnoresSavedCardStateLeftOnReusedOrder()
+    {
+        $order = WC_Helper_Order::create_order();
+        \RM_PagBank\Helpers\OrderMeta::set($order, '_card_token_id', '999999', true);
+        \RM_PagBank\Helpers\OrderMeta::set($order, '_save_card', 'yes', true);
+        \RM_PagBank\Helpers\OrderMeta::set($order, '_payment_profile_id', 1883028, true);
+        $order->save();
+
+        $_POST = [
+            'payment_method'                           => 'cc',
+            'rm-pagbank-card-encrypted'                => 'gateway-token-novo',
+            'rm-pagbank-card-installments'             => '1',
+            'rm-pagbank-card-number'                   => '4111111111111111',
+            'rm-pagbank-card-holder-name'              => 'JOHN DOE',
+            'rm-pagbank-cc-new-payment-method-in-block' => '',
+            'rm-pagbank-payment-profile-id'            => '',
+            'rm-pagbank-vindi-customer-id'             => '',
+            'wc-rm-pagbank-cc-new-payment-method'      => '',
+        ];
+        $_REQUEST = $_POST;
+
+        $bodies = [];
+        $filter = static function ($pre, $args, $url) use (&$bodies) {
+            if (strpos($url, '/orders') !== false) {
+                $bodies[] = $args['body'] ?? '';
+                return new WP_Error('pb1117', 'interrupted in test');
+            }
+            return $pre;
+        };
+        add_filter('pre_http_request', $filter, 10, 3);
+        try {
+            (new \RM_PagBank\Connect\Standalone\CreditCard())->process_payment($order->get_id());
+        } catch (\Throwable $e) {
+            // the request is intercepted; only the outgoing body matters here
+        } finally {
+            remove_filter('pre_http_request', $filter, 10);
+        }
+
+        $this->assertNotEmpty($bodies, 'orders request was not sent');
+        $payment = json_decode($bodies[0], true)['charges'][0]['payment_method'];
+        $this->assertArrayNotHasKey('payment_profile_id', $payment['card'] ?? []);
+        $this->assertSame('gateway-token-novo', $payment['card']['gateway_token'] ?? null);
+        $this->assertTrue($payment['discard_credit_card']);
+    }
+
     public function testFailureResultClearsStaleNoticesInStoreApiRequests()
     {
         $originalUri = $_SERVER['REQUEST_URI'] ?? '';
