@@ -335,6 +335,14 @@ class CreditCard extends WC_Payment_Gateway_CC
         $is_saved_token = $token_id !== null && $token_id !== 'new';
         $is_trial_zero = $recurringTrialPeriod && $order->get_total() == 0;
 
+        // PB-1117: the draft order is reused between attempts (Store API). Clear saved-card state left by a
+        // previous attempt, otherwise a new card is charged with the old payment profile and discard stays false.
+        OrderMeta::delete($order, '_card_token_id');
+        OrderMeta::delete($order, '_save_card');
+        if (!$is_saved_token) {
+            OrderMeta::delete($order, '_payment_profile_id');
+        }
+
         // Detect "save card" before prepare() so Vindi discard_credit_card is already false.
         $shouldSaveToken = false;
         if (isset($_POST['wc-rm-pagbank-cc-new-payment-method'])
