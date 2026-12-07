@@ -227,6 +227,12 @@ Sim! Você pode [configurar descontos percentuais ou fixos](https://ajuda.pbinte
 
 == Changelog ==
 
+= 5.1.12 =
+* Melhoria: no modo “Até X parcelas sem juros dependendo do valor da parcela”, é possível limitar o máximo de parcelas sem juros (cartão e Checkout PB). Filtro `pagbank_max_installments_no_interest` para customização.
+* Correção: no checkout em Blocos, cartão recusado passa a exibir o motivo da recusa (em vez de mensagem genérica); nova tentativa limpa o aviso anterior e chega ao gateway.
+* Correção: após uma tentativa com cartão salvo, escolher cartão novo no mesmo pedido rascunho não reutiliza mais o perfil antigo na cobrança.
+* Segurança: no metabox de Split, o percentual de chargeback é convertido e escapado na saída (mitiga stored XSS).
+
 = 5.1.11 =
 * Correção: os e-mails de assinatura (suspensa, cancelada, nova e pausada) podiam ser enviados para o e-mail de outro cliente quando o campo "Destinatário(s)" do e-mail estava vazio. Agora cada e-mail vai para o cliente da própria assinatura. Se o campo estiver preenchido, os e-mails continuam indo para o endereço configurado.
 
