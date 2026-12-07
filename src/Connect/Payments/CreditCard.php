@@ -855,12 +855,14 @@ class CreditCard extends Common
             'cc_installment_options',
             'cc_installment_options_fixed',
             'cc_installments_options_min_total',
+            'cc_installments_options_max_no_interest',
             'cc_installments_options_limit_installments',
             'cc_installments_options_max_installments'
         ];
         $optionsChanged = false;
         foreach ($optionsToCheck as $option) {
-            if (isset($old_value[$option]) && isset($value[$option]) && $old_value[$option] !== $value[$option]) {
+            // PB-1084: a newly added option is absent from the old value, so compare with a default
+            if (($old_value[$option] ?? '') !== ($value[$option] ?? '')) {
                 $optionsChanged = true;
                 break;
             }
@@ -886,6 +888,7 @@ class CreditCard extends Common
             'installments' => $value['cc_installment_options'] ?? '',
             'installments_fixed' => $value['cc_installment_options_fixed'] ?? '',
             'min_total' => $value['cc_installments_options_min_total'] ?? '',
+            'max_no_interest' => $value['cc_installments_options_max_no_interest'] ?? '',
             'limit_installments' => $value['cc_installments_options_limit_installments'] ?? '',
             'max_installments' => $value['cc_installments_options_max_installments'] ?? '',
         );

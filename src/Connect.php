@@ -537,6 +537,10 @@ class Connect
                     'installment_options' => Params::getCcConfig('cc_installment_options', ''),
                     'installment_options_fixed' => Params::getCcConfig('cc_installment_options_fixed', '3'),
                     'installments_options_min_total' => Params::getCcConfig('cc_installments_options_min_total', '50'),
+                    'installments_options_max_no_interest' => Params::getCcConfig(
+                        'cc_installments_options_max_no_interest',
+                        ''
+                    ),
                     'installments_options_limit_installments' => Params::getCcConfig(
                         'cc_installments_options_limit_installments',
                         ''
