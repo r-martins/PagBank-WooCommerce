@@ -504,12 +504,14 @@ class OrderMetaBoxes
                         echo '</li>';
                     }
                     
-                    // Chargeback
+                    // Chargeback — PB-1118 / CVE-2026-136528: cast + escape (stored XSS via _split_data)
                     if (isset($configurations['chargeback']['charge_transfer']['percentage'])) {
-                        $chargeback_pct = $configurations['chargeback']['charge_transfer']['percentage'] ?? 0;
+                        $chargeback_pct = floatval(
+                            $configurations['chargeback']['charge_transfer']['percentage'] ?? 0
+                        );
                         echo '<li>';
                         echo '<strong>' . __('Chargeback:', 'pagbank-connect') . '</strong> ';
-                        echo '<span style="color: #666;">' . $chargeback_pct . '%</span>';
+                        echo '<span style="color: #666;">' . esc_html((string) $chargeback_pct) . '%</span>';
                         echo '</li>';
                     }
                     

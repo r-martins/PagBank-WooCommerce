@@ -1,9 +1,9 @@
 {
     "name": "ricardomartins/pagbank-woocommerce",
-    "description": "Integração PagBank (PagSeguro) WooCommerce com desconto nas taxas oficiais",
+    "description": "PB Integrações (antigo PagBank Integrações) - Integre sua loja com os melhores gateways e receba direto em sua conta com PIX, Cartão, Boleto, Link externo, Recorrência e Split de pagamentos.",
     "type": "wordpress-plugin",
-    "version": "5.1.11",
-    "license": "GPL-3.0",
+    "version": "5.2.0",
+    "license": "GPL-3.0-or-later",
     "autoload": {
         "psr-4": {
             "RM_PagBank\\": "src/"
@@ -33,11 +33,7 @@
         "squizlabs/php_codesniffer": "^3.10",
         "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
         "wp-coding-standards/wpcs": "^3.0",
-        "phpstan/phpstan": "^1.11",
-        "codeception/codeception": "^5.1",
-        "codeception/module-asserts": "^3.0",
-        "codeception/module-webdriver": "^4.0",
-        "lucatume/wp-browser": "^4.3"
+        "phpstan/phpstan": "^1.11"
     },
     "config": {
         "allow-plugins": {

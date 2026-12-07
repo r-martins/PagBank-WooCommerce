@@ -313,21 +313,78 @@ class Params
 	public static function getMaxInstallmentsNoInterest($orderTotal)
     {
         $installment_option = self::getCcConfig('cc_installment_options', 'buyer');
+        $value = 0;
         // Removed option "external" (PagBank account settings) — treat as buyer.
-        if ($installment_option === '' || $installment_option === 'external' || $installment_option === 'buyer') {
-            return 0;
-        }
-
         if ($installment_option === 'fixed') {
-            return (int) self::getCcConfig('cc_installment_options_fixed', 3);
+            $value = (int) self::getCcConfig('cc_installment_options_fixed', 3);
+        } elseif ($installment_option === 'min_total') {
+            // PB-1084: optional cap on interest-free installments (empty/0 = no cap)
+            $value = self::calculateMaxInstallmentsNoInterest(
+                $orderTotal,
+                (int) self::getCcConfig('cc_installments_options_min_total', 50),
+                (int) self::getCcConfig('cc_installments_options_max_no_interest', ''),
+                18
+            );
         }
 
-        $min_total = (int) self::getCcConfig('cc_installments_options_min_total', 50);
-        $min_total = max(5, $min_total); //avoiding blanks
-        $orderTotal = floatval($orderTotal);
-        $installments = floor($orderTotal / $min_total);
-        $installments = $installments == 1 ? 0 : $installments; //1 is not acceptable as a value by the api
-        return $installments > 18 ? 18 : $installments;
+        return self::finalizeMaxInstallmentsNoInterest($value, $orderTotal, 'cc', 18, self::getMaxInstallments());
+    }
+
+    /**
+     * Interest-free installments allowed by "min_total" mode: as many as keep each installment
+     * at or above $minInstallment (whole currency units), optionally capped.
+     *
+     * Works in cents to avoid float rounding (e.g. 299.99 with min 100 => 2, not 3).
+     * Returns 0 instead of 1 because the API rejects max_installments_no_interest = 1.
+     *
+     * @param float|int|string $orderTotal
+     * @param int              $minInstallment Minimum installment value (min 5)
+     * @param int              $cap            Max interest-free installments; 0 = no cap
+     * @param int              $hardMax        Absolute max supported by the payment method
+     *
+     * @return int
+     */
+    public static function calculateMaxInstallmentsNoInterest($orderTotal, int $minInstallment, int $cap, int $hardMax): int
+    {
+        $minCents = max(5, $minInstallment) * 100;
+        $installments = intdiv(self::convertToCents($orderTotal), $minCents);
+        if ($cap > 0) {
+            $installments = min($installments, $cap);
+        }
+        $installments = min($installments, $hardMax);
+
+        return $installments <= 1 ? 0 : $installments;
+    }
+
+    /**
+     * Applies the `pagbank_max_installments_no_interest` filter and keeps the final value valid for the API:
+     * never above the payment method max or the merchant's installment limit, and never exactly 1.
+     *
+     * @param int              $value           Interest-free installments computed from settings
+     * @param float|int|string $orderTotal
+     * @param string           $context         'cc' or 'checkout_pb'
+     * @param int              $hardMax         Absolute max supported by the payment method
+     * @param false|int        $maxInstallments Merchant installment limit (false = none)
+     *
+     * @return int
+     */
+    protected static function finalizeMaxInstallmentsNoInterest(
+        int $value,
+        $orderTotal,
+        string $context,
+        int $hardMax,
+        $maxInstallments
+    ): int {
+        if (function_exists('apply_filters')) {
+            $value = (int) apply_filters('pagbank_max_installments_no_interest', $value, $orderTotal, $context);
+        }
+
+        $value = max(0, min($value, $hardMax));
+        if ($maxInstallments) {
+            $value = min($value, (int) $maxInstallments);
+        }
+
+        return $value === 1 ? 0 : $value;
     }
 
     /**
@@ -360,23 +417,26 @@ class Params
     public static function getCheckoutPbMaxInstallmentsNoInterest($orderTotal): int
     {
         $installmentOption = (string) self::getCheckoutPbConfig('checkout_pb_installment_options', 'buyer');
-        if ($installmentOption === '' || $installmentOption === 'buyer') {
-            return 0;
-        }
-
+        $value = 0;
         if ($installmentOption === 'fixed') {
-            $fixed = (int) self::getCheckoutPbConfig('checkout_pb_installment_options_fixed', 3);
-
-            return max(0, min(12, $fixed));
+            $value = (int) self::getCheckoutPbConfig('checkout_pb_installment_options_fixed', 3);
+        } elseif ($installmentOption === 'min_total') {
+            // PB-1084: optional cap on interest-free installments (empty/0 = no cap)
+            $value = self::calculateMaxInstallmentsNoInterest(
+                $orderTotal,
+                (int) self::getCheckoutPbConfig('checkout_pb_installments_options_min_total', 50),
+                (int) self::getCheckoutPbConfig('checkout_pb_installments_options_max_no_interest', ''),
+                12
+            );
         }
 
-        $minTotal = (int) self::getCheckoutPbConfig('checkout_pb_installments_options_min_total', 50);
-        $minTotal = max(5, $minTotal);
-        $orderTotal = (float) $orderTotal;
-        $installments = (int) floor($orderTotal / $minTotal);
-        $installments = $installments === 1 ? 0 : $installments;
-
-        return $installments > 12 ? 12 : $installments;
+        return self::finalizeMaxInstallmentsNoInterest(
+            $value,
+            $orderTotal,
+            'checkout_pb',
+            12,
+            self::getCheckoutPbMaxInstallments()
+        );
     }
 
     /**
@@ -705,7 +765,7 @@ class Params
         $recurring = $recurringHelper->isCartRecurring();
         
         if ($recurring){
-            return in_array($method, Params::getRecurringConfig('recurring_payments'));
+            return in_array($method, \RM_PagBank\Connect\Recurring\RecurringPix::acceptedMethods(), true);
         }
 
         return Params::getConfig($method . '_enabled') == 'yes';

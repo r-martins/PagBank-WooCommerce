@@ -51,8 +51,7 @@ return array(
         'type'              => 'number',
         'description'       => __(
             'Valor inteiro sem decimais. Exemplo: 10 para R$ 10,00 <br/><small>Neste exemplo, um pedido '
-            .'de R$100 poderá ser parcelado em 10x sem juros.<br/>Taxa padrão de juros: '
-            .'2,99% a.m (consulte valor atualizado).</small>',
+            .'de R$100 poderá ser parcelado em 10x sem juros.</small>',
             'pagbank-connect'
         ),
         //        'desc_tip' => true,
@@ -60,6 +59,23 @@ return array(
         'custom_attributes' => [
             'min' => 5,
             'max' => 99999,
+        ],
+    ],
+    // PB-1084: cap for the "min_total" mode
+    'cc_installments_options_max_no_interest'    => [
+        'title'             => __('Máximo de parcelas sem juros', 'pagbank-connect'),
+        'type'              => 'number',
+        'description'       => __(
+            'Opcional. Deixe vazio para não limitar.<br/><small>Exemplo: com valor mínimo da parcela de R$100 '
+            .'e máximo de 3,<br/>um pedido de R$250 parcela em até 2x sem juros e um pedido de R$800 em até 3x '
+            .'sem juros.<br/>Acima disso, o comprador paga os juros (respeitando o limite de parcelas '
+            .'abaixo).</small>',
+            'pagbank-connect'
+        ),
+        'default'           => '',
+        'custom_attributes' => [
+            'min' => 2,
+            'max' => 18,
         ],
     ],
     'cc_installments_options_limit_installments' => [

@@ -37,10 +37,15 @@ jQuery(document).ready(function($) {
     //display woocommerce_rm-pagbank-cc_cc_installment_options_min_total based on #woocommerce_rm-pagbank-cc_cc_installment_options == min_total
     function hideOrShowMinTotalOptions() {
         return function () {
+            // PB-1084: the max interest-free installments field follows the min total field
+            var $minTotalRows = jQuery(
+                '#woocommerce_rm-pagbank-cc_cc_installments_options_min_total, ' +
+                '#woocommerce_rm-pagbank-cc_cc_installments_options_max_no_interest'
+            ).closest('tr');
             if (jQuery(this).val() === 'min_total') {
-                jQuery('#woocommerce_rm-pagbank-cc_cc_installments_options_min_total').closest('tr').show();
+                $minTotalRows.show();
             } else {
-                jQuery('#woocommerce_rm-pagbank-cc_cc_installments_options_min_total').closest('tr').hide();
+                $minTotalRows.hide();
             }
         };
     }
@@ -275,7 +280,11 @@ jQuery(document).ready(function($) {
 
     function hideOrShowCheckoutPbMinTotalOptions() {
         return function () {
-            var $min = jQuery('#woocommerce_rm-pagbank-checkout-pb_checkout_pb_installments_options_min_total');
+            // PB-1084: the max interest-free installments field follows the min total field
+            var $min = jQuery(
+                '#woocommerce_rm-pagbank-checkout-pb_checkout_pb_installments_options_min_total, ' +
+                '#woocommerce_rm-pagbank-checkout-pb_checkout_pb_installments_options_max_no_interest'
+            );
             if (!$min.length) {
                 return;
             }

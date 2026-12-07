@@ -335,6 +335,14 @@ class CreditCard extends WC_Payment_Gateway_CC
         $is_saved_token = $token_id !== null && $token_id !== 'new';
         $is_trial_zero = $recurringTrialPeriod && $order->get_total() == 0;
 
+        // PB-1117: the draft order is reused between attempts (Store API). Clear saved-card state left by a
+        // previous attempt, otherwise a new card is charged with the old payment profile and discard stays false.
+        OrderMeta::delete($order, '_card_token_id');
+        OrderMeta::delete($order, '_save_card');
+        if (!$is_saved_token) {
+            OrderMeta::delete($order, '_payment_profile_id');
+        }
+
         // Detect "save card" before prepare() so Vindi discard_credit_card is already false.
         $shouldSaveToken = false;
         if (isset($_POST['wc-rm-pagbank-cc-new-payment-method'])
@@ -374,11 +382,7 @@ class CreditCard extends WC_Payment_Gateway_CC
                                     'pagbank-connect'
                                 );
                                 wc_add_notice($message, 'error');
-                                return [
-                                    'result' => 'fail',
-                                    'redirect' => '',
-                                    'message' => $message,
-                                ];
+                                return $this->failureResult($message);
                             }
                             OrderMeta::set($order, '_payment_profile_id', $profileId, true);
                             $doc = (string) $tokenCc->get_meta('customer_document');
@@ -424,11 +428,7 @@ class CreditCard extends WC_Payment_Gateway_CC
                         \RM_PagBank\Connect\Payments\VindiPaymentProfileGuard::applyPostedIdsToOrder($order);
                     } catch (\Exception $e) {
                         wc_add_notice($e->getMessage(), 'error');
-                        return [
-                            'result' => 'fail',
-                            'redirect' => '',
-                            'message' => $e->getMessage(),
-                        ];
+                        return $this->failureResult($e->getMessage());
                     }
                 }
                 if (!empty($_POST['rm-pagbank-payment-company-code'])) {
@@ -463,7 +463,7 @@ class CreditCard extends WC_Payment_Gateway_CC
                             'error'
                         );
                         return [
-                            'result' => 'fail',
+                            'result' => 'failure',
                             'redirect' => '',
                         ];
                     }
@@ -511,11 +511,7 @@ class CreditCard extends WC_Payment_Gateway_CC
                         \RM_PagBank\Connect\Payments\VindiPaymentProfileGuard::applyPostedIdsToOrder($order);
                     } catch (\Exception $e) {
                         wc_add_notice($e->getMessage(), 'error');
-                        return [
-                            'result' => 'fail',
-                            'redirect' => '',
-                            'message' => $e->getMessage(),
-                        ];
+                        return $this->failureResult($e->getMessage());
                     }
                 }
                 $ccNumber = filter_input(INPUT_POST, 'rm-pagbank-card-number', FILTER_SANITIZE_NUMBER_INT)
@@ -538,11 +534,7 @@ class CreditCard extends WC_Payment_Gateway_CC
                                 'pagbank-connect'
                             );
                             wc_add_notice($message, 'error');
-                            return [
-                                'result' => 'fail',
-                                'redirect' => '',
-                                'message' => $message,
-                            ];
+                            return $this->failureResult($message);
                         }
                         $holder_name = (string) $tokenCc->get_meta('holder_name');
                         $brand = (string) $tokenCc->get_card_type();
@@ -617,7 +609,7 @@ class CreditCard extends WC_Payment_Gateway_CC
                     new WP_Error('invalid_payment_method', __('Método de pagamento inválido', 'pagbank-connect'))
                 );
                 return array(
-                    'result' => 'fail',
+                    'result' => 'failure',
                     'redirect' => '',
                 );
         }
@@ -666,11 +658,7 @@ class CreditCard extends WC_Payment_Gateway_CC
 
                 $message = 'Pagamento Recusado. ' . $additional_error;
                 wc_add_wp_error_notices(new WP_Error('api_error', $message));
-                return [
-                    'result' => 'fail',
-                    'redirect' => '',
-                    'message' => $message
-                ];
+                return $this->failureResult($message);
             }
 
             // region If payment method is credit card and charge was approved, check if it is a subscription
@@ -698,6 +686,30 @@ class CreditCard extends WC_Payment_Gateway_CC
             'result' => 'success',
             'redirect' => $this->get_return_url($order),
         );
+    }
+
+    /**
+     * Failed payment result carrying the message shown to the shopper.
+     *
+     * PB-1116: the result must be 'failure' for the Store API (Blocks) to surface the message.
+     * It throws the message from the result but leaves the error notice queued in the session, so
+     * the next attempt would fail cart validation (409) with the stale notice before ever reaching
+     * the gateway. In REST requests notices are never rendered, so clear them here.
+     *
+     * @param string $message
+     * @return array{result: string, redirect: string, message: string}
+     */
+    private function failureResult(string $message): array
+    {
+        if (function_exists('WC') && WC()->is_rest_api_request()) {
+            wc_clear_notices();
+        }
+
+        return [
+            'result' => 'failure',
+            'redirect' => '',
+            'message' => $message,
+        ];
     }
 
     /**
