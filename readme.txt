@@ -229,6 +229,7 @@ Sim! Você pode [configurar descontos percentuais ou fixos](https://ajuda.pbinte
 == Changelog ==
 
 = 5.2.0 =
+* Novidade: pagamento recorrente com PIX (Vindi) — e-mail com link para o assinante gerar o código PIX, com lembretes e aviso de atraso.
 * Melhoria: no modo “Até X parcelas sem juros dependendo do valor da parcela”, é possível limitar o máximo de parcelas sem juros (cartão e Checkout PB). Filtro `pagbank_max_installments_no_interest` para customização.
 * Correção: no checkout em Blocos, cartão recusado passa a exibir o motivo da recusa (em vez de mensagem genérica); nova tentativa limpa o aviso anterior e chega ao gateway.
 * Correção: após uma tentativa com cartão salvo, escolher cartão novo no mesmo pedido rascunho não reutiliza mais o perfil antigo na cobrança o que poderia causar falha no pagamento novamente e perda de vendas.
