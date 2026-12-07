@@ -3,9 +3,9 @@ Contributors: martins56
 Tags: mercadopago, pagbank, pix, woocommerce, pagamento
 Donate link: https://github.com/sponsors/r-martins
 Requires at least: 4.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 5.1.11
+Stable tag: 5.2.0
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 Receba no PagBank, MercadoPago ou outro banco com PIX, Cartão de Crédito, Recorrência + Envio Fácil com Taxas Ainda Menores a partir de 0,60%.
@@ -19,7 +19,7 @@ Conecte. Converta. Cresça. 99% de aprovação.
 
 Você agora pode usar este plugin e receber seus pagamentos em sua conta PagBank, MercadoPago, NuBank (ou de outro banco) de forma automática (sem precisar sacar), e agora através do trilho de pagamento com nosso novo parceiro: Vindi Pagamentos.
 
-Devido a uma mudança estratégica, decidiu não aceitar novas lojas do [PB Integrações](https://pbintegracoes.com) (Parceiro oficial desde 2014, até 5/11).
+Devido a uma mudança estratégica, o PagBank decidiu não aceitar novas lojas do [PB Integrações](https://pbintegracoes.com) (Parceiro oficial desde 2014, até 5/11).
 
 Mesma integração. Mesma equipe. E mais recursos novos. 
 
@@ -60,8 +60,9 @@ Consulte mais sobre elas e compare no [nosso site](https://pbintegracoes.com/tax
 
 == ⚡️ PRINCIPAIS RECURSOS ==
 * Pagamentos sem sair da loja com **PIX**, **Cartão de Crédito**, **Boleto** ou **Checkout PB** (redirect/link).
+* 🔄 Pagamento Recorrente com PIX (novidade) ou Cartão de Crédito.
 * Venda clubes e assinaturas com [**pagamento recorrente**](https://ajuda.pbintegracoes.com/hc/pt-br/sections/20410120690829-Recorr%C3%AAncia-e-Clube-de-Assinatura-com-WooCommerce), sem depender de outros plugins 🤯
-* **OnlyFans** - Restrição de conteúdo só para assinantes. Restrinja o acesso à páginas e categorias somente pra quem é assinante. [Veja como](https://www.magenteiro.com/blog/wp/restricao-conteudo-para-assinantes-wordpress/).
+* 👙 **OnlyFans** - Restrição de conteúdo só para assinantes. Restrinja o acesso à páginas e categorias somente pra quem é assinante. [Veja como](https://www.magenteiro.com/blog/wp/restricao-conteudo-para-assinantes-wordpress/).
 * Integração com [**Envio Fácil**](https://ajuda.pbintegracoes.com/hc/pt-br/articles/19944920673805-Envio-F%C3%A1cil-com-WooCommerce) (economize até 70% no frete com Correios e Jadlog) sem precisar de contrato
 * Suporte nativo ao [**checkout em Blocos**](https://ajuda.pbintegracoes.com/hc/pt-br/articles/31097182009741-Suporte-ao-Checkout-em-Blocos) do WooCommerce (sem gambiarras com iframes), Checkout Legado, Fluid Checkout e muitos outros.
 * 🔒 [**Autenticação 3D**](https://ajuda.pbintegracoes.com/hc/pt-br/articles/22375922278157-Autentica%C3%A7%C3%A3o-3DS-Sua-prote%C3%A7%C3%A3o-contra-Chargeback) para acabar com chargebacks e aumentar aprovação. Pode ser configurado somente para pagamentos negados na primeira tentativa.
@@ -227,10 +228,10 @@ Sim! Você pode [configurar descontos percentuais ou fixos](https://ajuda.pbinte
 
 == Changelog ==
 
-= 5.1.12 =
+= 5.2.0 =
 * Melhoria: no modo “Até X parcelas sem juros dependendo do valor da parcela”, é possível limitar o máximo de parcelas sem juros (cartão e Checkout PB). Filtro `pagbank_max_installments_no_interest` para customização.
 * Correção: no checkout em Blocos, cartão recusado passa a exibir o motivo da recusa (em vez de mensagem genérica); nova tentativa limpa o aviso anterior e chega ao gateway.
-* Correção: após uma tentativa com cartão salvo, escolher cartão novo no mesmo pedido rascunho não reutiliza mais o perfil antigo na cobrança.
+* Correção: após uma tentativa com cartão salvo, escolher cartão novo no mesmo pedido rascunho não reutiliza mais o perfil antigo na cobrança o que poderia causar falha no pagamento novamente e perda de vendas.
 * Segurança: no metabox de Split, o percentual de chargeback é convertido e escapado na saída (mitiga stored XSS).
 
 = 5.1.11 =
