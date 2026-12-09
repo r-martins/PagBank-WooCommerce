@@ -2,7 +2,7 @@
     "name": "ricardomartins/pagbank-woocommerce",
     "description": "PB Integrações (antigo PagBank Integrações) - Integre sua loja com os melhores gateways e receba direto em sua conta com PIX, Cartão, Boleto, Link externo, Recorrência e Split de pagamentos.",
     "type": "wordpress-plugin",
-    "version": "5.2.0",
+    "version": "5.2.1",
     "license": "GPL-3.0-or-later",
     "autoload": {
         "psr-4": {
