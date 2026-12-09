@@ -85,13 +85,14 @@ trait ProcessPayment
         }
 
         if ($charge_id) {
-            OrderMeta::set($order, 'charge_id', $charge_id, true);
+            OrderMeta::set($order, 'charge_id', Functions::sanitizeGatewayToken((string) $charge_id), true);
         }
         if ($bill_id) {
-            OrderMeta::set($order, 'partner_bill_id', $bill_id, true);
+            OrderMeta::set($order, 'partner_bill_id', Functions::sanitizeGatewayToken((string) $bill_id), true);
         }
         OrderMeta::set($order, 'payment_response', $payment_response, true);
-        OrderMeta::set($order, 'order_id', $order_data['id'] ?? null, true);
+        $pbOrderId = Functions::sanitizeGatewayToken((string) ($order_data['id'] ?? ''), 64);
+        OrderMeta::set($order, 'order_id', $pbOrderId !== '' ? $pbOrderId : null, true);
         // Vindi webhooks/poll may include bill_affiliates without PagBank SPLIT links.
         if (!OrderMeta::get($order, '_split_applied')) {
             \RM_PagBank\Connect\Payments\Common::persistSplitMetaFromResponse($order, $order_data);
@@ -102,27 +103,46 @@ trait ProcessPayment
             $installments = max(1, (int) ($charge['payment_method']['installments'] ?? 1));
             OrderMeta::set($order, 'card_installments', $installments, true);
             OrderMeta::set($order, '_card_installments', $installments, true);
-            OrderMeta::set($order, 'tid', $charge['payment_response']['tid'] ?? null);
-            $cardBrand = $charge['payment_method']['card']['brand']
-                ?? ($charge['payment_method']['card']['payment_company']['code'] ?? null);
-            OrderMeta::set($order, '_card_brand', $cardBrand);
-            if ($cardBrand) {
-                OrderMeta::set($order, '_payment_company_code', (string) $cardBrand, false);
+            $tid = Functions::sanitizeGatewayToken((string) ($charge['payment_response']['tid'] ?? ''));
+            OrderMeta::set($order, 'tid', $tid !== '' ? $tid : null);
+            // Sanitize untrusted charge card fields before meta + admin/HTML sinks.
+            $cardBrand = Functions::sanitizeCcBrand(
+                (string) ($charge['payment_method']['card']['brand']
+                    ?? ($charge['payment_method']['card']['payment_company']['code'] ?? ''))
+            );
+            OrderMeta::set($order, '_card_brand', $cardBrand !== '' ? $cardBrand : null);
+            if ($cardBrand !== '') {
+                OrderMeta::set($order, '_payment_company_code', $cardBrand, false);
             }
-            OrderMeta::set($order, '_card_first_digits', $charge['payment_method']['card']['first_digits'] ?? null);
-            OrderMeta::set($order, '_card_last_digits', $charge['payment_method']['card']['last_digits'] ?? null);
-            if (!empty($charge['payment_method']['card']['last_digits'])) {
-                OrderMeta::set(
-                    $order,
-                    'card_last4',
-                    substr((string) $charge['payment_method']['card']['last_digits'], -4),
-                    true
-                );
+            $firstDigits = Functions::sanitizeCcDigits(
+                (string) ($charge['payment_method']['card']['first_digits'] ?? ''),
+                8
+            );
+            $lastDigits = Functions::sanitizeCcDigits(
+                (string) ($charge['payment_method']['card']['last_digits'] ?? ''),
+                4
+            );
+            OrderMeta::set($order, '_card_first_digits', $firstDigits !== '' ? $firstDigits : null);
+            OrderMeta::set($order, '_card_last_digits', $lastDigits !== '' ? $lastDigits : null);
+            if ($lastDigits !== '') {
+                OrderMeta::set($order, 'card_last4', substr($lastDigits, -4), true);
             }
-            OrderMeta::set($order, '_card_holder', $charge['payment_method']['card']['holder']['name'] ?? null);
-            OrderMeta::set($order, '_card_exp_month', $charge['payment_method']['card']['exp_month'] ?? null);
-            OrderMeta::set($order, '_card_exp_year', $charge['payment_method']['card']['exp_year'] ?? null);
-            OrderMeta::set($order, '_card_response_reference', $charge['payment_response']['reference'] ?? null);
+            $holder = Functions::sanitizePersonName(
+                (string) ($charge['payment_method']['card']['holder']['name'] ?? '')
+            );
+            OrderMeta::set($order, '_card_holder', $holder !== '' ? $holder : null);
+            $expMonth = Functions::sanitizeCcDigits(
+                (string) ($charge['payment_method']['card']['exp_month'] ?? ''),
+                2
+            );
+            $expYear = Functions::sanitizeCcDigits(
+                (string) ($charge['payment_method']['card']['exp_year'] ?? ''),
+                4
+            );
+            OrderMeta::set($order, '_card_exp_month', $expMonth !== '' ? $expMonth : null);
+            OrderMeta::set($order, '_card_exp_year', $expYear !== '' ? $expYear : null);
+            $ref = Functions::sanitizeGatewayToken((string) ($charge['payment_response']['reference'] ?? ''));
+            OrderMeta::set($order, '_card_response_reference', $ref !== '' ? $ref : null);
             $auth = is_array($charge['payment_method']['authentication_method'] ?? null)
                 ? $charge['payment_method']['authentication_method']
                 : [];
@@ -144,6 +164,8 @@ trait ProcessPayment
                     $threeDsStatus = 'AUTHENTICATED';
                 }
             }
+            $threeDsStatus = Functions::sanitizeGatewayToken($threeDsStatus, 64);
+            $threeDsId = Functions::sanitizeGatewayToken($threeDsId, 128);
             if ($threeDsStatus !== '') {
                 OrderMeta::set($order, '_card_3ds_status', $threeDsStatus);
             }
@@ -223,17 +245,19 @@ trait ProcessPayment
 
         do_action('pagbank_status_changed_to_' . strtolower($status), $order, $order_data);
 
-        // Add some additional information about the payment
+        // Add some additional information about the payment (escape gateway text for order notes HTML).
         if (isset($charge['payment_response'])) {
+            $prCode = sanitize_text_field((string) ($charge['payment_response']['code'] ?? 'N/A'));
+            $prMsg = sanitize_text_field(wp_strip_all_tags((string) ($charge['payment_response']['message'] ?? 'N/A')));
+            $prRef = Functions::sanitizeGatewayToken((string) ($charge['payment_response']['reference'] ?? ''));
+            $prStatus = Functions::sanitizeGatewayToken((string) $status, 32);
             $order->add_order_note(
-                $notePrefix . ': Payment Response: '.sprintf(
-                    '%d: %s %s %s',
-                    $charge['payment_response']['code'] ?? 'N/A',
-                    $charge['payment_response']['message'] ?? 'N/A',
-                    isset($charge['payment_response']['reference'])
-                        ? ' - REF/NSU: '.$charge['payment_response']['reference']
-                        : '',
-                    ($status) ? "(Status: $status)" : ''
+                $notePrefix . ': Payment Response: ' . sprintf(
+                    '%s: %s %s %s',
+                    $prCode,
+                    $prMsg,
+                    $prRef !== '' ? ' - REF/NSU: ' . $prRef : '',
+                    $prStatus !== '' ? '(Status: ' . $prStatus . ')' : ''
                 )
             );
         }

@@ -100,7 +100,7 @@ class CreditCardDisplayTitle
             wc_get_price_thousand_separator()
         );
 
-        $brand = (string) OrderMeta::get($order, '_card_brand');
+        $brand = \RM_PagBank\Helpers\Functions::sanitizeCcBrand((string) OrderMeta::get($order, '_card_brand'));
         if ($brand !== '') {
             $brand = function_exists('wc_strtoupper') ? wc_strtoupper($brand) : strtoupper($brand);
         }

@@ -64,10 +64,20 @@ class CreditCardToken extends Common
         OrderMeta::set($order, 'order_recurring_card', $response ?? null, true);
         OrderMeta::set($order, 'is_sandbox', Params::getConfig('is_sandbox', false) ? 1 : 0);
 
-        $brand = (string) ($response['brand'] ?? OrderMeta::get($order, '_payment_company_code') ?: '');
-        $first = (string) ($response['first_digits'] ?? OrderMeta::get($order, '_card_first_digits') ?: '');
-        $last = (string) ($response['last_digits'] ?? OrderMeta::get($order, 'card_last4') ?: '');
-        $holder = (string) ($response['holder']['name'] ?? OrderMeta::get($order, '_card_holder_name') ?: '');
+        $brand = \RM_PagBank\Helpers\Functions::sanitizeCcBrand(
+            (string) ($response['brand'] ?? OrderMeta::get($order, '_payment_company_code') ?: '')
+        );
+        $first = \RM_PagBank\Helpers\Functions::sanitizeCcDigits(
+            (string) ($response['first_digits'] ?? OrderMeta::get($order, '_card_first_digits') ?: ''),
+            8
+        );
+        $last = \RM_PagBank\Helpers\Functions::sanitizeCcDigits(
+            (string) ($response['last_digits'] ?? OrderMeta::get($order, 'card_last4') ?: ''),
+            4
+        );
+        $holder = \RM_PagBank\Helpers\Functions::sanitizePersonName(
+            (string) ($response['holder']['name'] ?? OrderMeta::get($order, '_card_holder_name') ?: '')
+        );
         if ($brand !== '') {
             OrderMeta::set($order, '_card_brand', $brand, true);
         }
