@@ -228,6 +228,10 @@ Sim! Você pode [configurar descontos percentuais ou fixos](https://ajuda.pbinte
 
 == Changelog ==
 
+= 5.2.1 =
+* Correção: no checkout em Blocos com 3DS, se a autenticação falha e o comprador corrige o nome (ou outros dados de cobrança) e tenta de novo, a segunda tentativa passa a enviar os valores atuais do formulário — antes podia reutilizar dados antigos em memória.
+* Segurança: sanitiza e escapa bandeira/dados de cartão vindos do webhook nas telas de pedido, admin e assinatura (mitiga stored XSS).
+
 = 5.2.0 =
 * Novidade: pagamento recorrente com PIX (Vindi) — e-mail com link para o assinante gerar o código PIX, com lembretes e aviso de atraso.
 * Melhoria: no modo “Até X parcelas sem juros dependendo do valor da parcela”, é possível limitar o máximo de parcelas sem juros (cartão e Checkout PB). Filtro `pagbank_max_installments_no_interest` para customização.
