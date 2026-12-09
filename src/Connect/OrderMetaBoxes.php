@@ -434,11 +434,11 @@ class OrderMetaBoxes
                 
                 $border_color = $type === 'PRIMARY' ? '#0073aa' : '#46b450';
                 
-                echo '<div style="margin-bottom: 15px; padding: 12px; background: #f9f9f9; border-left: 4px solid ' . $border_color . '; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">';
+                echo '<div style="margin-bottom: 15px; padding: 12px; background: #f9f9f9; border-left: 4px solid ' . esc_attr($border_color) . '; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">';
                 
                 // Type and Account
                 echo '<div style="margin-bottom: 8px;">';
-                echo '<strong style="color: ' . $border_color . '; font-size: 13px;">' . esc_html($type) . '</strong>';
+                echo '<strong style="color: ' . esc_attr($border_color) . '; font-size: 13px;">' . esc_html((string) $type) . '</strong>';
                 echo '</div>';
                 
                 // Account / Affiliate ID
@@ -446,34 +446,34 @@ class OrderMetaBoxes
                     ? __('Affiliate ID:', 'pagbank-connect')
                     : __('Account ID:', 'pagbank-connect');
                 echo '<div style="margin-bottom: 5px; font-size: 12px;">';
-                echo '<strong>' . $idLabel . '</strong> ';
-                echo '<code style="background: #fff; padding: 2px 6px; border-radius: 3px;">' . esc_html($account_id) . '</code>';
+                echo '<strong>' . esc_html($idLabel) . '</strong> ';
+                echo '<code style="background: #fff; padding: 2px 6px; border-radius: 3px;">' . esc_html((string) $account_id) . '</code>';
                 echo '</div>';
                 
                 // Amount (percentage or fixed)
                 echo '<div style="margin-bottom: 5px; font-size: 12px;">';
-                echo '<strong>' . ($method === 'PERCENTAGE' ? __('Percentual:', 'pagbank-connect') : __('Valor:', 'pagbank-connect')) . '</strong> ';
-                echo '<span style="color: #2ea44f; font-weight: 600;">' . $amount_display . '</span>';
+                echo '<strong>' . esc_html($method === 'PERCENTAGE' ? __('Percentual:', 'pagbank-connect') : __('Valor:', 'pagbank-connect')) . '</strong> ';
+                echo '<span style="color: #2ea44f; font-weight: 600;">' . esc_html($amount_display) . '</span>';
                 echo '</div>';
                 
                 // Real value paid (for PERCENTAGE method, show calculated value; for FIXED, same as amount)
                 if ($method === 'PERCENTAGE' && $total_payment_value > 0) {
                     echo '<div style="margin-bottom: 5px; font-size: 12px;">';
-                    echo '<strong>' . __('Valor Pago:', 'pagbank-connect') . '</strong> ';
-                    echo '<span style="color: #0073aa; font-weight: 600;">' . $real_value_display . '</span>';
+                    echo '<strong>' . esc_html__('Valor Pago:', 'pagbank-connect') . '</strong> ';
+                    echo '<span style="color: #0073aa; font-weight: 600;">' . esc_html($real_value_display) . '</span>';
                     echo '</div>';
                 }
                 
                 // Reason
                 echo '<div style="margin-bottom: 8px; font-size: 12px;">';
-                echo '<strong>' . __('Motivo:', 'pagbank-connect') . '</strong> ';
-                echo '<span style="color: #666;">' . esc_html($reason) . '</span>';
+                echo '<strong>' . esc_html__('Motivo:', 'pagbank-connect') . '</strong> ';
+                echo '<span style="color: #666;">' . esc_html(sanitize_text_field(wp_strip_all_tags((string) $reason))) . '</span>';
                 echo '</div>';
                 
                 // Configurations
                 if (!empty($configurations)) {
                     echo '<div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid #ddd;">';
-                    echo '<strong style="font-size: 11px; color: #666;">' . __('Configurações:', 'pagbank-connect') . '</strong>';
+                    echo '<strong style="font-size: 11px; color: #666;">' . esc_html__('Configurações:', 'pagbank-connect') . '</strong>';
                     echo '<ul style="margin: 5px 0 0 0; padding-left: 20px; font-size: 11px;">';
                     
                     // Custody
@@ -482,12 +482,15 @@ class OrderMetaBoxes
                         $custody_scheduled = $configurations['custody']['release']['scheduled'] ?? null;
                         
                         echo '<li>';
-                        echo '<strong>' . __('Custódia:', 'pagbank-connect') . '</strong> ';
+                        echo '<strong>' . esc_html__('Custódia:', 'pagbank-connect') . '</strong> ';
                         if ($custody_apply) {
                             echo '<span style="color: #d63638;">✓ Ativa</span>';
                             if ($custody_scheduled) {
-                                $date = date('d/m/Y H:i', strtotime($custody_scheduled));
-                                echo ' (' . __('Liberação:', 'pagbank-connect') . ' ' . $date . ')';
+                                $ts = strtotime((string) $custody_scheduled);
+                                if ($ts) {
+                                    $date = date('d/m/Y H:i', $ts);
+                                    echo ' (' . esc_html__('Liberação:', 'pagbank-connect') . ' ' . esc_html($date) . ')';
+                                }
                             }
                         } else {
                             echo '<span style="color: #666;">✗ Inativa</span>';

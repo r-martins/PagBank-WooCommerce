@@ -322,19 +322,62 @@ const buildThreeDsPayload = (authResult) => {
     return out;
 };
 
+/** Prefer live Blocks/shipping inputs over stale billing props (PB-665). */
+const liveCheckoutField = (selectors, fallback = '') => {
+    for (const selector of selectors) {
+        const field = document.querySelector(selector);
+        const rawValue = (field?.value || '').toString();
+        if (rawValue.trim() !== '') {
+            return rawValue;
+        }
+    }
+    return (fallback || '').toString();
+};
+
 const billingCheckoutFromBlocks = (billing) => {
     const b = billing?.billingData || {};
     return {
-        billing_first_name: b.first_name || '',
-        billing_last_name: b.last_name || '',
-        billing_email: b.email || fieldVal('email'),
-        billing_phone: b.phone || '',
-        billing_address_1: b.address_1 || '',
-        billing_address_2: b.address_2 || '',
-        billing_city: b.city || '',
-        billing_state: b.state || '',
-        billing_postcode: b.postcode || '',
-        billing_country: b.country || 'BR',
+        // PB-665: name/address from DOM so 2nd 3DS attempt sees edits
+        billing_first_name: liveCheckoutField(
+            ['#billing-first_name', 'input[name="billing_first_name"]', '#shipping-first_name', 'input[name="shipping_first_name"]'],
+            b.first_name || ''
+        ),
+        billing_last_name: liveCheckoutField(
+            ['#billing-last_name', 'input[name="billing_last_name"]', '#shipping-last_name', 'input[name="shipping_last_name"]'],
+            b.last_name || ''
+        ),
+        billing_email: liveCheckoutField(
+            ['#email', 'input[name="email"]', 'input[name="billing_email"]'],
+            b.email || ''
+        ),
+        billing_phone: liveCheckoutField(
+            ['#billing-phone', 'input[name="billing_phone"]', '#shipping-phone', 'input[name="shipping_phone"]'],
+            b.phone || ''
+        ),
+        billing_address_1: liveCheckoutField(
+            ['#billing-address_1', 'input[name="billing_address_1"]', '#shipping-address_1', 'input[name="shipping_address_1"]'],
+            b.address_1 || ''
+        ),
+        billing_address_2: liveCheckoutField(
+            ['#billing-address_2', 'input[name="billing_address_2"]', '#shipping-address_2', 'input[name="shipping_address_2"]'],
+            b.address_2 || ''
+        ),
+        billing_city: liveCheckoutField(
+            ['#billing-city', 'input[name="billing_city"]', '#shipping-city', 'input[name="shipping_city"]'],
+            b.city || ''
+        ),
+        billing_state: liveCheckoutField(
+            ['#billing-state', 'select[name="billing_state"]', '#shipping-state', 'select[name="shipping_state"]'],
+            b.state || ''
+        ),
+        billing_postcode: liveCheckoutField(
+            ['#billing-postcode', 'input[name="billing_postcode"]', '#shipping-postcode', 'input[name="shipping_postcode"]'],
+            b.postcode || ''
+        ),
+        billing_country: liveCheckoutField(
+            ['#billing-country', 'select[name="billing_country"]', '#shipping-country', 'select[name="shipping_country"]'],
+            b.country || 'BR'
+        ),
         rm_pagbank_customer_document: fieldVal('rm-pagbank-customer-document'),
     };
 };

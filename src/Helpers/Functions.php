@@ -102,11 +102,64 @@ class Functions
 	}
 
 	/**
+	 * Strip markup from card brand / payment_company_code before persisting order meta.
+	 * CVE-2026-147712: unauthenticated webhook could store XSS in card.brand.
+	 */
+	public static function sanitizeCcBrand(?string $brand): string
+	{
+		$brand = sanitize_text_field(wp_strip_all_tags((string) $brand));
+		if ($brand === '') {
+			return '';
+		}
+
+		// Brands are short codes/names (visa, mastercard, elo…); drop residual markup chars.
+		$brand = preg_replace('/[<>"\']/', '', $brand) ?? '';
+
+		return trim($brand);
+	}
+
+	/** Card PAN fragments (BIN / last4) — digits only. */
+	public static function sanitizeCcDigits(?string $digits, int $maxLen = 8): string
+	{
+		$digits = preg_replace('/\D+/', '', (string) $digits) ?? '';
+		if ($digits === '') {
+			return '';
+		}
+		if ($maxLen > 0) {
+			$digits = substr($digits, 0, $maxLen);
+		}
+
+		return $digits;
+	}
+
+	/** Person names from gateway payloads (holder, customer). */
+	public static function sanitizePersonName(?string $name): string
+	{
+		return sanitize_text_field(wp_strip_all_tags((string) $name));
+	}
+
+	/** Gateway ids / codes that appear in admin HTML or notes (charge, bill, 3DS, tid…). */
+	public static function sanitizeGatewayToken(?string $value, int $maxLen = 128): string
+	{
+		$value = sanitize_text_field(wp_strip_all_tags((string) $value));
+		$value = preg_replace('/[<>"\']/', '', $value) ?? '';
+		$value = trim($value);
+		if ($value === '') {
+			return '';
+		}
+		if ($maxLen > 0 && strlen($value) > $maxLen) {
+			$value = substr($value, 0, $maxLen);
+		}
+
+		return $value;
+	}
+
+	/**
 	 * Map PagBank / Vindi brand names to credit-cards/*.svg filenames.
 	 */
 	public static function normalizeCcBrandSlug(string $brand): string
 	{
-		$brand = strtolower(trim($brand));
+		$brand = strtolower(trim(self::sanitizeCcBrand($brand)));
 		if ($brand === '') {
 			return '';
 		}

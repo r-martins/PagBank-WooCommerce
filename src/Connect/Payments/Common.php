@@ -509,10 +509,20 @@ class Common
 				$card = is_array($response['charges'][0]['payment_method']['card'] ?? null)
 					? $response['charges'][0]['payment_method']['card']
 					: [];
-				$brand = (string) ($card['brand'] ?? OrderMeta::get($order, '_payment_company_code') ?: '');
-				$first = (string) ($card['first_digits'] ?? OrderMeta::get($order, '_card_first_digits') ?: '');
-				$last = (string) ($card['last_digits'] ?? OrderMeta::get($order, 'card_last4') ?: '');
-				$holder = (string) ($card['holder']['name'] ?? OrderMeta::get($order, '_card_holder_name') ?: '');
+				$brand = \RM_PagBank\Helpers\Functions::sanitizeCcBrand(
+					(string) ($card['brand'] ?? OrderMeta::get($order, '_payment_company_code') ?: '')
+				);
+				$first = \RM_PagBank\Helpers\Functions::sanitizeCcDigits(
+					(string) ($card['first_digits'] ?? OrderMeta::get($order, '_card_first_digits') ?: ''),
+					8
+				);
+				$last = \RM_PagBank\Helpers\Functions::sanitizeCcDigits(
+					(string) ($card['last_digits'] ?? OrderMeta::get($order, 'card_last4') ?: ''),
+					4
+				);
+				$holder = \RM_PagBank\Helpers\Functions::sanitizePersonName(
+					(string) ($card['holder']['name'] ?? OrderMeta::get($order, '_card_holder_name') ?: '')
+				);
 				OrderMeta::set($order, '_card_brand', $brand !== '' ? $brand : null, false);
 				OrderMeta::set($order, '_card_first_digits', $first !== '' ? $first : null, false);
 				OrderMeta::set($order, '_card_last_digits', $last !== '' ? $last : null, false);

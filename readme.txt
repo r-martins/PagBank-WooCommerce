@@ -5,7 +5,7 @@ Donate link: https://github.com/sponsors/r-martins
 Requires at least: 4.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 5.2.0
+Stable tag: 5.2.1
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 Receba no PagBank, MercadoPago ou outro banco com PIX, Cartão de Crédito, Recorrência + Envio Fácil com Taxas Ainda Menores a partir de 0,60%.
@@ -227,6 +227,10 @@ A confirmação é exibida ainda na tela de sucesso, e pode opcionalmente dispar
 Sim! Você pode [configurar descontos percentuais ou fixos](https://ajuda.pbintegracoes.com/hc/pt-br/articles/19945430928909-Oferecer-Desconto-Pix-e-Boleto) para PIX e Boleto diretamente nas configurações do plugin.
 
 == Changelog ==
+
+= 5.2.1 =
+* Correção: no checkout em Blocos com 3DS, se a autenticação falha e o comprador corrige o nome (ou outros dados de cobrança) e tenta de novo, a segunda tentativa passa a enviar os valores atuais do formulário — antes podia reutilizar dados antigos em memória.
+* Segurança: sanitiza e escapa bandeira/dados de cartão vindos do webhook nas telas de pedido, admin e assinatura (mitiga stored XSS).
 
 = 5.2.0 =
 * Novidade: pagamento recorrente com PIX (Vindi) — e-mail com link para o assinante gerar o código PIX, com lembretes e aviso de atraso.

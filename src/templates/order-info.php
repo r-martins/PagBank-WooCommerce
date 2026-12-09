@@ -176,25 +176,25 @@ if ($customerDocument !== '') {
 }
 
 if ($isCreditCardMethod) {
-	$cardBrand = (string) (
+	$cardBrand = Functions::sanitizeCcBrand((string) (
 		OrderMeta::get($order, '_card_brand')
 		?: OrderMeta::get($order, '_payment_company_code')
 		?: ''
-	);
-	$cardFirst = (string) (
+	));
+	$cardFirst = Functions::sanitizeCcDigits((string) (
 		OrderMeta::get($order, '_card_first_digits')
 		?: ''
-	);
-	$cardLast = (string) (
+	), 8);
+	$cardLast = Functions::sanitizeCcDigits((string) (
 		OrderMeta::get($order, '_card_last_digits')
 		?: OrderMeta::get($order, 'card_last4')
 		?: ''
-	);
-	$cardHolder = (string) (
+	), 4);
+	$cardHolder = Functions::sanitizePersonName((string) (
 		OrderMeta::get($order, '_card_holder')
 		?: OrderMeta::get($order, '_card_holder_name')
 		?: ''
-	);
+	));
 	$cardInstallments = (int) (
 		OrderMeta::get($order, 'card_installments')
 		?: OrderMeta::get($order, '_card_installments')
@@ -204,19 +204,19 @@ if ($isCreditCardMethod) {
 	if (is_array($chargePm['card'] ?? null)) {
 		$c = $chargePm['card'];
 		if ($cardBrand === '' && !empty($c['brand'])) {
-			$cardBrand = (string) ($c['brand'] ?? ($c['payment_company']['code'] ?? ''));
+			$cardBrand = Functions::sanitizeCcBrand((string) ($c['brand'] ?? ($c['payment_company']['code'] ?? '')));
 		}
 		if ($cardBrand === '' && !empty($c['payment_company']['code'])) {
-			$cardBrand = (string) $c['payment_company']['code'];
+			$cardBrand = Functions::sanitizeCcBrand((string) $c['payment_company']['code']);
 		}
 		if ($cardFirst === '' && !empty($c['first_digits'])) {
-			$cardFirst = (string) $c['first_digits'];
+			$cardFirst = Functions::sanitizeCcDigits((string) $c['first_digits'], 8);
 		}
 		if ($cardLast === '' && !empty($c['last_digits'])) {
-			$cardLast = (string) $c['last_digits'];
+			$cardLast = Functions::sanitizeCcDigits((string) $c['last_digits'], 4);
 		}
 		if ($cardHolder === '' && !empty($c['holder']['name'])) {
-			$cardHolder = (string) $c['holder']['name'];
+			$cardHolder = Functions::sanitizePersonName((string) $c['holder']['name']);
 		}
 	}
 	if ($cardInstallments < 1 && !empty($chargePm['installments'])) {
@@ -226,16 +226,16 @@ if ($isCreditCardMethod) {
 	$recurringCard = OrderMeta::get($order, 'order_recurring_card');
 	if (is_array($recurringCard)) {
 		if ($cardBrand === '' && !empty($recurringCard['brand'])) {
-			$cardBrand = (string) $recurringCard['brand'];
+			$cardBrand = Functions::sanitizeCcBrand((string) $recurringCard['brand']);
 		}
 		if ($cardFirst === '' && !empty($recurringCard['first_digits'])) {
-			$cardFirst = (string) $recurringCard['first_digits'];
+			$cardFirst = Functions::sanitizeCcDigits((string) $recurringCard['first_digits'], 8);
 		}
 		if ($cardLast === '' && !empty($recurringCard['last_digits'])) {
-			$cardLast = (string) $recurringCard['last_digits'];
+			$cardLast = Functions::sanitizeCcDigits((string) $recurringCard['last_digits'], 4);
 		}
 		if ($cardHolder === '' && !empty($recurringCard['holder']['name'])) {
-			$cardHolder = (string) $recurringCard['holder']['name'];
+			$cardHolder = Functions::sanitizePersonName((string) $recurringCard['holder']['name']);
 		}
 	}
 
@@ -248,18 +248,18 @@ if ($isCreditCardMethod) {
 		)
 		: __('Cartão de Crédito', 'pagbank-connect');
 
-	$_3dsst = OrderMeta::get($order, '_card_3ds_status');
-	$_3dsid = (string) OrderMeta::get($order, '_card_3ds_id');
-	if (!$_3dsst) {
+	$_3dsst = Functions::sanitizeGatewayToken((string) OrderMeta::get($order, '_card_3ds_status'), 64);
+	$_3dsid = Functions::sanitizeGatewayToken((string) OrderMeta::get($order, '_card_3ds_id'), 128);
+	if ($_3dsst === '') {
 		$payloadRaw = OrderMeta::get($order, '_card_3ds_payload');
 		$payload = is_string($payloadRaw) ? json_decode($payloadRaw, true) : null;
 		if (is_array($payload) && !empty($payload['status'])) {
-			$_3dsst = (string) $payload['status'];
+			$_3dsst = Functions::sanitizeGatewayToken((string) $payload['status'], 64);
 		}
 		if ($_3dsid === '' && is_array($payload) && !empty($payload['authentication_transaction_id'])) {
-			$_3dsid = (string) $payload['authentication_transaction_id'];
+			$_3dsid = Functions::sanitizeGatewayToken((string) $payload['authentication_transaction_id'], 128);
 		}
-		if (!$_3dsst) {
+		if ($_3dsst === '') {
 			$chargesMeta = OrderMeta::get($order, 'order_charges');
 			$chargeType = is_array($chargesMeta) && isset($chargesMeta[0]['payment_method']['type'])
 				? (string) $chargesMeta[0]['payment_method']['type']
@@ -271,17 +271,19 @@ if ($isCreditCardMethod) {
 	}
 
 	$cardHtml = esc_html($methodLabel);
-	if ($_3dsst) {
+	if ($_3dsst !== '') {
 		$cardHtml .= ' <span class="pagbank-order-info__3ds" title="' . esc_attr(
 			$_3dsid !== ''
 				? sprintf('Status Autenticação 3D (id: %s)', $_3dsid)
 				: 'Status Autenticação 3D'
-		) . '">(3DS: ' . esc_html((string) $_3dsst) . ')</span>';
+		) . '">(3DS: ' . esc_html($_3dsst) . ')</span>';
 	}
 
 	if ($cardBrand !== '' || $cardLast !== '') {
 		$brand_url = Functions::getCcFlagUrl($cardBrand);
-		$brandLabel = $cardBrand !== '' ? wc_strtoupper(str_replace('_', ' ', $cardBrand)) . ' - ' : '';
+		$brandLabel = $cardBrand !== ''
+			? esc_html(wc_strtoupper(str_replace('_', ' ', $cardBrand))) . ' - '
+			: '';
 		if ($brand_url) {
 			$brandLabel = '<img class="pagbank-order-info__card-brand" src="' . esc_url($brand_url) . '" alt="' . esc_attr($cardBrand) . '"/>';
 		}
@@ -409,7 +411,7 @@ if ($charge_id || $bill_id) {
 			<div class="pagbank-order-info__footer">
 				<a
 					class="pagbank-order-info__force"
-					href="<?php echo esc_url(get_site_url() . '/?wc-api=pagbank_force_order_update&order_id=' . $order->get_id() . '&pagbank_order_id=' . $pbOrderId); ?>"
+					href="<?php echo esc_url(get_site_url() . '/?wc-api=pagbank_force_order_update&order_id=' . (int) $order->get_id() . '&pagbank_order_id=' . rawurlencode((string) $pbOrderId)); ?>"
 					title="<?php echo esc_attr($forceTitle); ?>"
 				>
 					<span class="dashicons dashicons-update" aria-hidden="true"></span>

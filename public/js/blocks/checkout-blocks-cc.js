@@ -463,17 +463,7 @@ const Content = ( props ) => {
                     }
                 }
 
-                let customerName = (billing?.billingData?.first_name || '') + ' ' + (billing?.billingData?.last_name || '');
-                if(customerName.trim() === '') {
-                    const firstNameEl = document.getElementById('billing-first_name');
-                    const lastNameEl = document.getElementById('billing-last_name');
-                    customerName = (firstNameEl?.value || '').replace(/\s/g, '')
-                        + ' ' + (lastNameEl?.value || '').replace(/\s/g, '');
-                }
-                customerName = customerName.trim().replace(/\s+/g, ' '); //removing duplicated spaces in the middle
-                customerName = customerName.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s]/g, '').replace(/\s+/g, ' '); //removing specials
-                
-
+                // PB-665: always prefer live DOM over stale billing props on retry.
                 const getLiveCheckoutFieldValue = (preferredSelectors, billingValue = '') => {
                     for (const selector of preferredSelectors) {
                         const field = document.querySelector(selector);
@@ -485,6 +475,17 @@ const Content = ( props ) => {
 
                     return (billingValue || '').toString();
                 };
+
+                const customerFirstName = getLiveCheckoutFieldValue(
+                    ['#billing-first_name', '#billing-first_name input', 'input[name="billing_first_name"]', '#shipping-first_name', '#shipping-first_name input', 'input[name="shipping_first_name"]'],
+                    latestBillingData?.billingData?.first_name
+                );
+                const customerLastName = getLiveCheckoutFieldValue(
+                    ['#billing-last_name', '#billing-last_name input', 'input[name="billing_last_name"]', '#shipping-last_name', '#shipping-last_name input', 'input[name="shipping_last_name"]'],
+                    latestBillingData?.billingData?.last_name
+                );
+                let customerName = (customerFirstName + ' ' + customerLastName).trim().replace(/\s+/g, ' ');
+                customerName = customerName.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ\s]/g, '').replace(/\s+/g, ' ');
 
                 const customerEmail = getLiveCheckoutFieldValue(
                     ['#email', 'input[name="email"]', 'input[name="billing_email"]'],

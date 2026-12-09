@@ -773,26 +773,44 @@ class Recurring
             );
 
             if ($chargeCard) {
+                $first = Functions::sanitizeCcDigits(
+                    (string) ($chargeCard['first_digits'] ?? OrderMeta::get($order, '_card_first_digits') ?: ''),
+                    8
+                );
+                $last = Functions::sanitizeCcDigits(
+                    (string) ($chargeCard['last_digits'] ?? OrderMeta::get($order, 'card_last4') ?: ''),
+                    4
+                );
+                $expMonth = Functions::sanitizeCcDigits((string) ($chargeCard['exp_month'] ?? ''), 2);
+                $expYear = Functions::sanitizeCcDigits((string) ($chargeCard['exp_year'] ?? ''), 4);
                 $paymentInfo['card'] = [
-                    'holder_name' => $chargeCard['holder']['name']
-                        ?? (string) OrderMeta::get($order, '_card_holder_name'),
-                    'number' => ($chargeCard['first_digits'] ?? OrderMeta::get($order, '_card_first_digits') ?: '')
-                        . '******'
-                        . ($chargeCard['last_digits'] ?? OrderMeta::get($order, 'card_last4') ?: ''),
-                    'expiration_date' => ($chargeCard['exp_month'] ?? '') . '/' . ($chargeCard['exp_year'] ?? ''),
-                    'brand' => $chargeCard['brand']
-                        ?? (string) OrderMeta::get($order, '_payment_company_code'),
+                    'holder_name' => Functions::sanitizePersonName(
+                        (string) ($chargeCard['holder']['name']
+                            ?? OrderMeta::get($order, '_card_holder_name') ?: '')
+                    ),
+                    'number' => $first . '******' . $last,
+                    'expiration_date' => ($expMonth !== '' || $expYear !== '')
+                        ? ($expMonth . '/' . $expYear)
+                        : '',
+                    'brand' => Functions::sanitizeCcBrand(
+                        (string) ($chargeCard['brand']
+                            ?? OrderMeta::get($order, '_payment_company_code') ?: '')
+                    ),
                     'id' => $profileId > 0 ? $profileId : ($chargeCard['id'] ?? null),
                 ];
             } elseif ($isVindi && $profileId > 0) {
                 // Vindi first charge may omit PagBank-shaped card in charges — use profile meta.
+                $first = Functions::sanitizeCcDigits((string) (OrderMeta::get($order, '_card_first_digits') ?: ''), 8);
+                $last = Functions::sanitizeCcDigits((string) (OrderMeta::get($order, 'card_last4') ?: ''), 4);
                 $paymentInfo['card'] = [
-                    'holder_name' => (string) OrderMeta::get($order, '_card_holder_name'),
-                    'number' => (string) (OrderMeta::get($order, '_card_first_digits') ?: '')
-                        . '******'
-                        . (string) (OrderMeta::get($order, 'card_last4') ?: ''),
+                    'holder_name' => Functions::sanitizePersonName(
+                        (string) OrderMeta::get($order, '_card_holder_name')
+                    ),
+                    'number' => $first . '******' . $last,
                     'expiration_date' => '',
-                    'brand' => (string) (OrderMeta::get($order, '_payment_company_code') ?: 'card'),
+                    'brand' => Functions::sanitizeCcBrand(
+                        (string) (OrderMeta::get($order, '_payment_company_code') ?: 'card')
+                    ),
                     'id' => $profileId,
                 ];
             } else {
@@ -811,12 +829,19 @@ class Recurring
                 return [];
             }
 
+            $first = Functions::sanitizeCcDigits((string) ($cardInfo['first_digits'] ?? ''), 8);
+            $last = Functions::sanitizeCcDigits((string) ($cardInfo['last_digits'] ?? ''), 4);
+            $expMonth = Functions::sanitizeCcDigits((string) ($cardInfo['exp_month'] ?? ''), 2);
+            $expYear = Functions::sanitizeCcDigits((string) ($cardInfo['exp_year'] ?? ''), 4);
             $paymentInfo['card'] = [
-                'holder_name' => $cardInfo['holder']['name'],
-                'number' => $cardInfo['first_digits'] . '******' . $cardInfo['last_digits'],
-                'expiration_date' => $cardInfo['exp_month'] . '/' .
-                    $cardInfo['exp_year'],
-                'brand' => $cardInfo['brand'],
+                'holder_name' => Functions::sanitizePersonName(
+                    (string) ($cardInfo['holder']['name'] ?? '')
+                ),
+                'number' => $first . '******' . $last,
+                'expiration_date' => ($expMonth !== '' || $expYear !== '')
+                    ? ($expMonth . '/' . $expYear)
+                    : '',
+                'brand' => Functions::sanitizeCcBrand((string) ($cardInfo['brand'] ?? '')),
                 'id' => $cardInfo['id']
             ];
         }
@@ -1792,20 +1817,26 @@ class Recurring
         }
 
         $last4 = (string) ($profile['card_number_last_four'] ?? '');
+        $last4 = Functions::sanitizeCcDigits($last4 !== '' ? $last4 : (string) (OrderMeta::get($order, 'card_last4') ?: ''), 4);
         if ($last4 === '') {
-            $last4 = (string) (OrderMeta::get($order, 'card_last4') ?: '****');
+            $last4 = '****';
         }
-        $bin = (string) ($profile['card_number_first_six'] ?? '');
+        $bin = Functions::sanitizeCcDigits((string) ($profile['card_number_first_six'] ?? ''), 8);
         if ($bin === '') {
-            $bin = (string) (OrderMeta::get($order, '_card_first_digits') ?: '******');
+            $bin = Functions::sanitizeCcDigits((string) (OrderMeta::get($order, '_card_first_digits') ?: ''), 8);
         }
-        $brand = strtolower((string) (
+        if ($bin === '') {
+            $bin = '******';
+        }
+        $brand = Functions::sanitizeCcBrand((string) (
             ($profile['payment_company']['code'] ?? null)
             ?: (OrderMeta::get($order, '_payment_company_code') ?: $company)
         ));
-        $holder = (string) ($profile['holder_name'] ?? '');
+        $holder = Functions::sanitizePersonName((string) ($profile['holder_name'] ?? ''));
         if ($holder === '') {
-            $holder = $holderName !== '' ? $holderName : $customerName;
+            $holder = Functions::sanitizePersonName(
+                $holderName !== '' ? $holderName : $customerName
+            );
         }
 
         $expMonth = '';

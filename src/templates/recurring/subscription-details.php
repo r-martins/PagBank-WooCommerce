@@ -65,7 +65,7 @@ if (!empty($paymentInfoDetails['needs_retoken'])) {
             <?php if ($subscription->recurring_trial_period): ?>
                 <tr>
                     <th scope="row"><?php _e('Período de testes (dias)', 'pagbank-connect')?></th>
-                    <td><?php echo $subscription->recurring_trial_period;?></td>
+                    <td><?php echo esc_html((string) (int) $subscription->recurring_trial_period); ?></td>
                 </tr>
             <?php endif;?>
             <?php if ((int)$subscription->recurring_discount_cycles && (float)$subscription->recurring_discount_amount): ?>
@@ -74,9 +74,13 @@ if (!empty($paymentInfoDetails['needs_retoken'])) {
                     <td>
                         <?php
                         $msg = __('%s por %s ciclos de cobrança.', 'pagbank-connect');
-                        $msg = sprintf($msg, wc_price($subscription->recurring_discount_amount), $subscription->recurring_discount_cycles);
+                        $msg = sprintf(
+                            $msg,
+                            wc_price($subscription->recurring_discount_amount),
+                            (int) $subscription->recurring_discount_cycles
+                        );
                         ?>
-                        <?php echo $msg;?>
+                        <?php echo wp_kses_post($msg); ?>
                     </td>
                 </tr>
             <?php endif;?>
@@ -84,13 +88,13 @@ if (!empty($paymentInfoDetails['needs_retoken'])) {
                 <tr>
                     <th scope="row"><?php _e('Número de cobranças', 'pagbank-connect')?></th>
                     <td>
-                        <?php echo $subscription->recurring_max_cycles;?>
+                        <?php echo esc_html((string) (int) $subscription->recurring_max_cycles); ?>
                     </td>
                 </tr>
             <?php endif;?>
             <tr>
                 <th scope="row"><?php _e('Status', 'pagbank-connect')?></th>
-                <td><?php echo Recurring::getFriendlyStatus($subscription->status);?></td>
+                <td><?php echo esc_html(Recurring::getFriendlyStatus($subscription->status)); ?></td>
             </tr>
             <tr>
                 <th scope="row"><?php _e('Cobrança', 'pagbank-connect')?></th>
