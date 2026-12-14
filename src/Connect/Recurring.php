@@ -1674,18 +1674,41 @@ class Recurring
             $this->addNotice(__('O status atual da assinatura não permite esta alteração.', 'pagbank-connect'), $fromAdmin, 'error');
             return;
         }
-        //if next_bill_at < current date, update the next_bill_at with current time
+
+        $recHelper = new RecurringHelper();
+        $calendarMode = RecurringHelper::getBillingCalendarMode();
         $nextBill = $subscription->next_bill_at;
-        $isDueNow = gmdate('U', strtotime($nextBill)) <= gmdate('U');
+        $cycleDue = $subscription->cycle_due_at ?? $subscription->next_bill_at;
+        $isDueNow = gmdate('U', strtotime((string) $nextBill)) <= gmdate('U');
+        $chargeNow = false;
+
+        // PB-1125: global calendar — never charge paused/missed periods.
         if ($isDueNow) {
-            $nextBill = gmdate('Y-m-d H:i:s');
-            $status = 'PENDING';
+            if ($calendarMode === 'keep_anchor') {
+                // Next future anniversary only; months while paused are skipped (not billed).
+                $futureDue = $recHelper->nextFutureCycleDue($subscription)->format('Y-m-d H:i:s');
+                $nextBill = $futureDue;
+                $cycleDue = $futureDue;
+                $status = 'ACTIVE';
+                $chargeNow = false;
+            } else {
+                // shift: restart billing from resume (one charge now for the new period).
+                $nextBill = gmdate('Y-m-d H:i:s');
+                $cycleDue = $nextBill;
+                $status = 'PENDING';
+                $chargeNow = true;
+            }
         }
 
         $update = $wpdb->update($wpdb->prefix . 'pagbank_recurring',
-            ['paused_at' => null, 'status' => $status, 'next_bill_at' => $nextBill],
+            [
+                'paused_at'    => null,
+                'status'       => $status,
+                'next_bill_at' => $nextBill,
+                'cycle_due_at' => $cycleDue,
+            ],
             ['id' => $subscription->id],
-            ['%s', '%s', '%s'],
+            ['%s', '%s', '%s', '%s'],
             ['%d']
         );
 
@@ -1698,8 +1721,8 @@ class Recurring
                 $initialOrder
             );
             do_action('pagbank_recurring_subscription_status_changed', $subscription, $status);
-            
-            if ($isDueNow) {
+
+            if ($chargeNow) {
                 $this->processRecurringPayments($subscription);
                 $this->addNotice(__('Um pagamento devido foi processado.', 'pagbank-connect'), $fromAdmin, 'success');
             }

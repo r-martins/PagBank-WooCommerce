@@ -169,36 +169,86 @@ class Recurring
     }
 
     /**
+     * Global billing calendar mode (PB-1125): shift | keep_anchor.
+     * Falls back to the short-lived recurring_billing_date_on_recovery option if present.
+     */
+    public static function getBillingCalendarMode(): string
+    {
+        $mode = Params::getRecurringConfig('recurring_billing_calendar', '');
+        if ($mode === '') {
+            $mode = Params::getRecurringConfig('recurring_billing_date_on_recovery', 'shift');
+        }
+
+        return $mode === 'keep_anchor' ? 'keep_anchor' : 'shift';
+    }
+
+    /**
+     * Official cycle due date from a subscription row (cycle_due_at, else next_bill_at).
+     */
+    public function getCycleDueDate(?\stdClass $subscription): ?DateTime
+    {
+        if (!$subscription) {
+            return null;
+        }
+        $dueRaw = $subscription->cycle_due_at ?? null;
+        if ($dueRaw === null || $dueRaw === '' || $dueRaw === '0000-00-00 00:00:00') {
+            $dueRaw = $subscription->next_bill_at ?? null;
+        }
+        if ($dueRaw === null || $dueRaw === '' || $dueRaw === '0000-00-00 00:00:00') {
+            return null;
+        }
+
+        return new DateTime((string) $dueRaw, new DateTimeZone('GMT'));
+    }
+
+    /**
      * Next bill after a successful recurring charge (PB-1125).
      *
-     * - shift (default): from now + cycle (legacy).
-     * - keep_anchor: from cycle_due_at + cycle (calendar anniversary; no catch-up).
+     * - shift (default): from now + cycle.
+     * - keep_anchor: from cycle_due_at + one cycle (never charges skipped periods).
      *
      * Retry cron must not change cycle_due_at — only next_bill_at.
-     *
-     * @param string        $frequency recurring_type (daily|weekly|monthly|yearly)
-     * @param int           $cycle     recurring_cycle
-     * @param \stdClass|null $subscription row from pagbank_recurring
      */
     public function calculateNextBillAfterSuccessfulCharge(
         string $frequency,
         int $cycle,
         ?\stdClass $subscription = null
     ): DateTime {
-        $mode = Params::getRecurringConfig('recurring_billing_date_on_recovery', 'shift');
         $from = null;
-
-        if ($mode === 'keep_anchor' && $subscription) {
-            $dueRaw = $subscription->cycle_due_at ?? null;
-            if ($dueRaw === null || $dueRaw === '' || $dueRaw === '0000-00-00 00:00:00') {
-                $dueRaw = $subscription->next_bill_at ?? null;
-            }
-            if ($dueRaw !== null && $dueRaw !== '' && $dueRaw !== '0000-00-00 00:00:00') {
-                $from = new DateTime((string) $dueRaw, new DateTimeZone('GMT'));
-            }
+        if (self::getBillingCalendarMode() === 'keep_anchor') {
+            $from = $this->getCycleDueDate($subscription);
         }
 
         return $this->calculateNextBillingDate($frequency, $cycle, null, $from);
+    }
+
+    /**
+     * Advance cycle_due_at by whole cycles until it is strictly in the future (GMT).
+     * Used on unpause with keep_anchor — skips paused periods without charging them.
+     */
+    public function nextFutureCycleDue(\stdClass $subscription): DateTime
+    {
+        $frequency = (string) ($subscription->recurring_type ?? 'monthly');
+        $cycle = max(1, (int) ($subscription->recurring_cycle ?? 1));
+        $due = $this->getCycleDueDate($subscription);
+        if (!$due) {
+            return new DateTime('now', new DateTimeZone('GMT'));
+        }
+
+        $now = new DateTime('now', new DateTimeZone('GMT'));
+        // If still in the future, keep it (unpause before the original due).
+        if ($due > $now) {
+            return $due;
+        }
+
+        // Walk forward one cycle at a time (date only — never invent back-charges).
+        $guard = 0;
+        while ($due <= $now && $guard < 1200) {
+            $due = $this->calculateNextBillingDate($frequency, $cycle, null, $due);
+            $guard++;
+        }
+
+        return $due;
     }
 
     public function getStatusFromOrder(WC_Order $order): string

@@ -883,7 +883,7 @@ final class RecurringPix
             $order->save_meta_data();
 
             $recHelper = new RecurringHelper();
-            // PB-1125: same recovery setting as card (shift vs keep_anchor via cycle_due_at).
+            // PB-1125: same billing calendar setting as card (shift vs keep_anchor).
             $next = $recHelper->calculateNextBillAfterSuccessfulCharge(
                 (string) $subscription->recurring_type,
                 (int) $subscription->recurring_cycle,
