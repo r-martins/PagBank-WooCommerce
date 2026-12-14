@@ -429,14 +429,20 @@ export const runVindiBlocksCheckout = async ({
         return { gatewayToken, company };
     }
 
-    // Vindi MPI minimum_amount is in reais (600 = R$ 600). Skip enroll when we already
-    // know it will return BELOW_MINIMUM — charge with the public gateway_token only.
-    // PB-1099
-    const VINDI_3DS_MINIMUM_CENTS = 60000;
+    // Vindi MPI floor (centavos). Cached option / default R$ 600 — PB-1119 / PB-1099.
+    const VINDI_3DS_MINIMUM_CENTS = (
+        Number(settings.vindi3dsMinimumCents) > 0
+            ? Number(settings.vindi3dsMinimumCents)
+            : 60000
+    );
     if (amountCents < VINDI_3DS_MINIMUM_CENTS) {
+        const minLabel = (VINDI_3DS_MINIMUM_CENTS / 100).toLocaleString('pt-BR', {
+            style: 'currency',
+            currency: 'BRL',
+        });
         if (!allowContinueWithout3ds) {
             throw new Error(
-                'Este pedido está abaixo do valor mínimo para 3D Secure (R$ 600,00). '
+                'Este pedido está abaixo do valor mínimo para 3D Secure (' + minLabel + '). '
                 + 'Use outro método de pagamento ou aumente o valor do carrinho.'
             );
         }

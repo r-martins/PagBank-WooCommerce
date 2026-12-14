@@ -149,7 +149,15 @@ class VindiThreeDs
                 $enroll = $enroll['enroll'];
             }
             Functions::log('Vindi 3DS enroll response: ' . wp_json_encode($enroll), 'debug');
-            wp_send_json_success(['enroll' => $enroll, 'raw' => $resp]);
+            // PB-1119: persist MPI floor when BELOW_MINIMUM + minimum_amount differs from cache.
+            if (is_array($enroll)) {
+                VindiThreeDsMinimum::maybeUpdateFromEnroll($enroll);
+            }
+            wp_send_json_success([
+                'enroll' => $enroll,
+                'raw' => $resp,
+                'vindi_3ds_minimum_cents' => VindiThreeDsMinimum::getCents(),
+            ]);
         } catch (Exception $e) {
             Functions::log('Vindi 3DS enroll: ' . $e->getMessage(), 'error');
             wp_send_json_error(['message' => $e->getMessage()], 502);

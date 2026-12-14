@@ -552,13 +552,10 @@ class Connect
                     '3d_secure' => Params::getCcConfig('cc_3ds', 'yes'),
                     '3d_secure_allow_continue' => Params::getCcConfig('cc_3ds_allow_continue', 'no'),
                     '3d_secure_retry' => Params::getCcConfig('cc_3ds_retry', 'yes'),
-                    'cc_healthy' => (static function () use ($api) {
-                        try {
-                            return $api->isCcEnabledAndHealthy();
-                        } catch (Exception $e) {
-                            return false;
-                        }
-                    })(),
+                    // PB-1119: cached Vindi MPI floor in reais (hidden option; default 600 until learned).
+                    'vindi_3ds_minimum_amount' => $isVindi
+                        ? \RM_PagBank\Connect\Payments\VindiThreeDsMinimum::getReais()
+                        : null,
                 ],
                 'recurring' => [
                     'enabled' => Params::getRecurringConfig('recurring_enabled', 'no'),
