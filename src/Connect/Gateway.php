@@ -646,6 +646,8 @@ class Gateway extends WC_Payment_Gateway_CC
                 }
                 if ($previousKey !== '' && !hash_equals($previousKey, $connect_key)) {
                     \RM_PagBank\Helpers\SplitIdentity::clearInviteCache();
+                    // PB-1119: drop previous account's MPI floor until payment_methods re-learns.
+                    self::resetVindi3dsMinimumCache($previousKey, $connect_key);
                 }
                 return $connect_key;
             }
@@ -659,6 +661,7 @@ class Gateway extends WC_Payment_Gateway_CC
                 $this->update_option('pagbank_partner', 'pagbank');
                 if ($previousKey !== '' && !hash_equals($previousKey, $connect_key)) {
                     \RM_PagBank\Helpers\SplitIdentity::clearInviteCache();
+                    self::resetVindi3dsMinimumCache($previousKey, $connect_key);
                 }
             }
 
@@ -677,6 +680,23 @@ class Gateway extends WC_Payment_Gateway_CC
 
         return $connect_key;
 
+    }
+
+    /**
+     * PB-1119: on Connect Key change, clear cached MPI floor + probe transients so the next
+     * payment_methods sync (or empty sandbox floor → default R$ 600) is not stuck on the old value.
+     */
+    private static function resetVindi3dsMinimumCache(string $previousKey, string $newKey): void
+    {
+        \RM_PagBank\Connect\Payments\VindiThreeDsMinimum::resetToDefault();
+        foreach ([$previousKey, $newKey] as $key) {
+            if ($key === '') {
+                continue;
+            }
+            $fp = \RM_PagBank\Partner\PartnerDetector::fromKey($key)->fingerprint();
+            delete_transient('pagbank_vindi_3ds_' . $fp);
+            delete_transient('pagbank_vindi_3ds_min_sync_' . $fp);
+        }
     }
     
     /**

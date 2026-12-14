@@ -26,7 +26,6 @@ Nunca chame a API Vindi com a Connect Key. Tokenização de cartão no browser u
 | Checkout redirect PagBank | ✓ | oculto | ✓ (`is_active`) | oculto (`hasHostedCheckout` = false) |
 | Checkout PB (`rm-pagbank-checkout-pb`) | oculto | ✓ (`hasCheckoutPb`) | oculto | ✓ (`is_active`) |
 | Split / Dokan | ✓ (`ACCO_…`) | ✓ (`affiliate_id` + invite self-service) | ✓ | ✓ |
-| Health CC (`isCcEnabledAndHealthy`) | sessão 3DS PagBank | `true` se CC enabled | — | — |
 | Sandbox debug upstream | — | `POST orders?debug=1` automático (prod e sandbox) | — | idem |
 
 ## Split Vindi (Dokan / geral)
