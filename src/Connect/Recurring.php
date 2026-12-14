@@ -98,7 +98,9 @@ class Recurring
         //endregion
         
         add_action('woocommerce_cart_calculate_fees', [$this, 'addInitialFeeToCart'], 10, 1);
-        add_action('woocommerce_before_calculate_totals', [$this, 'handleRecurringProductPrice'], 10, 1);
+        // After WP Funnels custom_price_to_cart_item (9999): on AJAX update_order_review it
+        // restores cart item custom_price (base) and wiped our first-cycle discount.
+        add_action('woocommerce_before_calculate_totals', [$this, 'handleRecurringProductPrice'], 10000, 1);
         add_filter('woocommerce_cart_needs_payment', [$this, 'enablePaymentInTrialOrder'], 10, 2);
         add_action('template_redirect', [$this, 'handleRestrictedAccess']);
         add_action('pagbank_recurring_cancellation_processed', [$this, 'updateUserRestrictedAccessForSubscription'], 10, 1);
@@ -175,38 +177,75 @@ class Recurring
         }
     }
 
+    /** @var bool Recursion guard for calculate_totals (avoids did_action>=2 skipping AJAX refreshes). */
+    private static $applyingRecurringCartPrice = false;
+
     function handleRecurringProductPrice($cart)
     {
         if ( is_admin() && ! defined( 'DOING_AJAX' ) ) {
             return;
         }
 
-        if ( did_action( 'woocommerce_before_calculate_totals' ) >= 2 ) {
+        if (self::$applyingRecurringCartPrice) {
             return;
         }
 
-        $recurringHelper = new RecurringHelper();
-        foreach ( $cart->get_cart() as $cart_item_key => $cart_item ) {
-            $product = $cart_item['data'];
+        self::$applyingRecurringCartPrice = true;
+        try {
+            $recurringHelper = new RecurringHelper();
+            foreach ( $cart->get_cart() as $cart_item_key => $cart_item ) {
+                $product = $cart_item['data'];
 
-            if (!$recurringHelper->isProductRecurring($product)) {
-                continue;
-            }
+                if (!$recurringHelper->isProductRecurring($product)) {
+                    continue;
+                }
 
-            if ($recurringHelper->getRecurringMeta($product, '_recurring_trial_length')) {
-                $trial_price = 0;
-                $product->set_price( $trial_price );
-                continue;
-            }
+                if ($recurringHelper->getRecurringMeta($product, '_recurring_trial_length')) {
+                    $product->set_price(0);
+                    continue;
+                }
 
-            if ($recurringHelper->hasDiscount($product)) {
-                $discount = $recurringHelper->getRecurringMeta($product, '_recurring_discount_amount');
-                $price = $product->get_price();
-                $product->set_price( $price - $discount );
+                if (!$recurringHelper->hasDiscount($product)) {
+                    continue;
+                }
+
+                // Use a stable base — never get_price() after set_price (re-entrant calculate_totals
+                // would subtract the discount twice → R$0). WP Funnels stores the funnel base in
+                // cart_item['custom_price']; otherwise use catalog sale/regular.
+                $base = $this->recurringCartItemBasePrice($cart_item, $product);
+                $discount = (float) $recurringHelper->getRecurringMeta($product, '_recurring_discount_amount');
+                $product->set_price(max(0, $base - $discount));
             }
+        } finally {
+            self::$applyingRecurringCartPrice = false;
         }
     }
-    
+
+    /**
+     * Catalog / funnel base price for a cart line (before PagBank first-cycle discount).
+     *
+     * @param array       $cart_item
+     * @param \WC_Product $product
+     */
+    private function recurringCartItemBasePrice(array $cart_item, $product): float
+    {
+        if (isset($cart_item['custom_price']) && is_numeric($cart_item['custom_price'])) {
+            return (float) $cart_item['custom_price'];
+        }
+
+        $sale = $product->get_sale_price('edit');
+        if ($sale !== '' && $sale !== null && is_numeric($sale)) {
+            return (float) $sale;
+        }
+
+        $regular = $product->get_regular_price('edit');
+        if ($regular !== '' && $regular !== null && is_numeric($regular)) {
+            return (float) $regular;
+        }
+
+        return (float) $product->get_price('edit');
+    }
+
     public function addProductRecurringTab($productTabs)
     {
         $productTabs['recurring_pagbank'] = [
