@@ -714,8 +714,20 @@ class Recurring
         if (! $wp_rewrite->using_permalinks()) {
             $action_param = '&';
         }
-        // Friendly permalinks
-        return WC()->api_request_url('rm-pagbank-subscription-edit') . $action_param . 'action=' . $endpoint . '&id=' . $subscription->id;
+        // Friendly permalinks — PB-1124: signed with nonce (action + subscription id).
+        $url = WC()->api_request_url('rm-pagbank-subscription-edit')
+            . $action_param . 'action=' . rawurlencode((string) $endpoint)
+            . '&id=' . (int) $subscription->id;
+
+        return wp_nonce_url($url, self::subscriptionActionNonceName($endpoint, (int) $subscription->id));
+    }
+
+    /**
+     * Nonce action for wc-api subscription management (PB-1124).
+     */
+    public static function subscriptionActionNonceName($endpoint, int $subscriptionId): string
+    {
+        return 'rm_pagbank_subscription_' . sanitize_key((string) $endpoint) . '_' . $subscriptionId;
     }
 
     /**
