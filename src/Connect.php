@@ -568,6 +568,10 @@ class Connect
                     'clear_cart' => Params::getRecurringConfig('recurring_clear_cart', 'no'),
                     'recurring_retry_charge' => Params::getRecurringConfig('recurring_retry_charge', 'yes'),
                     'recurring_retry_attempts' => Params::getRecurringConfig('recurring_retry_attempts', '3'),
+                    'billing_date_on_recovery' => Params::getRecurringConfig(
+                        'recurring_billing_date_on_recovery',
+                        'shift'
+                    ),
                     'needs_retoken' => get_option('rm_pagbank_recurring_needs_retoken', 'no'),
                 ],
                 'redirect' => [
@@ -750,6 +754,7 @@ class Connect
                 canceled_reason text NULL,
                 suspended_reason text NULL,
                 next_bill_at datetime NOT NULL,
+                cycle_due_at datetime NULL,
                 payment_info text NULL,
                 pix_link_hash varchar(64) NULL,
                 pix_link_expires_at datetime NULL,
@@ -1016,6 +1021,21 @@ class Connect
                     }
                 }
                 update_option('pagbank_db_version', '5.2.0');
+            }
+        }
+
+        // PB-1125: cycle_due_at = business due date (retry cron only moves next_bill_at).
+        if (version_compare((string) get_option('pagbank_db_version'), '5.2.2', '<')) {
+            if (self::tableExists($recurringTable)) {
+                if ($wpdb->get_var("SHOW COLUMNS FROM $recurringTable LIKE 'cycle_due_at'") !== 'cycle_due_at') {
+                    $wpdb->query("ALTER TABLE $recurringTable ADD COLUMN cycle_due_at datetime NULL");
+                }
+                // Best-effort backfill: existing rows use current next_bill_at as due reference.
+                $wpdb->query(
+                    "UPDATE $recurringTable SET cycle_due_at = next_bill_at
+                     WHERE cycle_due_at IS NULL OR cycle_due_at = '0000-00-00 00:00:00'"
+                );
+                update_option('pagbank_db_version', '5.2.2');
             }
         }
     }
