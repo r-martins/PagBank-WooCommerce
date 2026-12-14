@@ -168,6 +168,39 @@ class Recurring
         return $date->add($interval);
     }
 
+    /**
+     * Next bill after a successful recurring charge (PB-1125).
+     *
+     * - shift (default): from now + cycle (legacy).
+     * - keep_anchor: from cycle_due_at + cycle (calendar anniversary; no catch-up).
+     *
+     * Retry cron must not change cycle_due_at — only next_bill_at.
+     *
+     * @param string        $frequency recurring_type (daily|weekly|monthly|yearly)
+     * @param int           $cycle     recurring_cycle
+     * @param \stdClass|null $subscription row from pagbank_recurring
+     */
+    public function calculateNextBillAfterSuccessfulCharge(
+        string $frequency,
+        int $cycle,
+        ?\stdClass $subscription = null
+    ): DateTime {
+        $mode = Params::getRecurringConfig('recurring_billing_date_on_recovery', 'shift');
+        $from = null;
+
+        if ($mode === 'keep_anchor' && $subscription) {
+            $dueRaw = $subscription->cycle_due_at ?? null;
+            if ($dueRaw === null || $dueRaw === '' || $dueRaw === '0000-00-00 00:00:00') {
+                $dueRaw = $subscription->next_bill_at ?? null;
+            }
+            if ($dueRaw !== null && $dueRaw !== '' && $dueRaw !== '0000-00-00 00:00:00') {
+                $from = new DateTime((string) $dueRaw, new DateTimeZone('GMT'));
+            }
+        }
+
+        return $this->calculateNextBillingDate($frequency, $cycle, null, $from);
+    }
+
     public function getStatusFromOrder(WC_Order $order): string
     {
         switch ($order->get_status()){

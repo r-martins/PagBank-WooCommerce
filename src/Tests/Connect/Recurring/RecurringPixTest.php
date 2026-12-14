@@ -33,9 +33,15 @@ class RecurringPixTest extends \WP_UnitTestCase
             'created_at'         => gmdate('Y-m-d H:i:s'),
             'updated_at'         => gmdate('Y-m-d H:i:s'),
             'next_bill_at'       => gmdate('Y-m-d H:i:s', time() + 2 * DAY_IN_SECONDS),
+            'cycle_due_at'       => gmdate('Y-m-d H:i:s', time() + 2 * DAY_IN_SECONDS),
             'payment_info'       => wp_json_encode(['method' => 'pix', 'partner' => 'vindi']),
         ];
-        $wpdb->insert($wpdb->prefix . self::TABLE, array_merge($defaults, $overrides));
+        $merged = array_merge($defaults, $overrides);
+        // Keep cycle_due_at aligned with next_bill_at when only one is overridden (PB-1125).
+        if (isset($overrides['next_bill_at']) && !isset($overrides['cycle_due_at'])) {
+            $merged['cycle_due_at'] = $overrides['next_bill_at'];
+        }
+        $wpdb->insert($wpdb->prefix . self::TABLE, $merged);
 
         return $wpdb->get_row($wpdb->prepare(
             "SELECT * FROM {$wpdb->prefix}" . self::TABLE . ' WHERE id = %d',

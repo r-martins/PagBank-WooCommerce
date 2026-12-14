@@ -883,18 +883,18 @@ final class RecurringPix
             $order->save_meta_data();
 
             $recHelper = new RecurringHelper();
-            $base = max((int) strtotime($subscription->next_bill_at . ' UTC'), time());
-            $from = (new \DateTime('@' . $base))->setTimezone(new \DateTimeZone('GMT'));
-            $next = $recHelper->calculateNextBillingDate(
+            // PB-1125: same recovery setting as card (shift vs keep_anchor via cycle_due_at).
+            $next = $recHelper->calculateNextBillAfterSuccessfulCharge(
                 (string) $subscription->recurring_type,
                 (int) $subscription->recurring_cycle,
-                null,
-                $from
+                $subscription
             );
+            $nextStr = $next->format('Y-m-d H:i:s');
 
             $recurring->updateSubscription($subscription, [
                 'status'                   => 'ACTIVE',
-                'next_bill_at'             => $next->format('Y-m-d H:i:s'),
+                'next_bill_at'             => $nextStr,
+                'cycle_due_at'             => $nextStr,
                 'retry_attempts_remaining' => null,
                 'suspended_reason'         => null,
                 'pix_link_hash'            => null,

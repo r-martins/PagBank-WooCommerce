@@ -156,6 +156,14 @@ class SubscriptionDetails extends WP_List_Table
         $this->items[] = ['name' => 'Atualizado em', 'value' => date_i18n($date_format . ' ' . $time_format, strtotime($this->subscription->updated_at))];
         if ( in_array($this->subscription->status, ['ACTIVE', 'PENDING', 'SUSPENDED']) ):
             $this->items[] = ['name' => 'Próxima Cobrança', 'value' => date_i18n($date_format . ' ' . $time_format, strtotime($this->subscription->next_bill_at))];
+            // PB-1125: official cycle due (unchanged by retry scheduling).
+            $cycleDue = $this->subscription->cycle_due_at ?? null;
+            if ($cycleDue && $cycleDue !== '0000-00-00 00:00:00') {
+                $this->items[] = [
+                    'name'  => __('Vencimento do ciclo', 'pagbank-connect'),
+                    'value' => date_i18n($date_format . ' ' . $time_format, strtotime($cycleDue)),
+                ];
+            }
         endif;
     }
 }

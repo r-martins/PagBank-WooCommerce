@@ -584,6 +584,7 @@ class Recurring
         $paymentInfo = $this->getPaymentInfo($order);
         $statusFromOrder = $recHelper->getStatusFromOrder($order);
 
+        $nextBillStr = $nextBill->format('Y-m-d H:i:s');
         $success = $this->insertOrUpdateSubscription([
             'initial_order_id'          => $order->get_id(),
             'recurring_amount'          => $recurringAmount,
@@ -597,7 +598,9 @@ class Recurring
             'recurring_cycle'           => $cycle,
             'created_at'                => gmdate('Y-m-d H:i:s'),
             'updated_at'                => gmdate('Y-m-d H:i:s'),
-            'next_bill_at'              => $nextBill->format('Y-m-d H:i:s'),
+            'next_bill_at'              => $nextBillStr,
+            // PB-1125: business due date (not moved by retry cron).
+            'cycle_due_at'              => $nextBillStr,
             'payment_info'              => json_encode($paymentInfo),
         ]);
         
@@ -616,7 +619,8 @@ class Recurring
     private function insertOrUpdateSubscription(array $data): bool
     {
         global $wpdb;
-        $format = ['%d', '%f', '%f', '%d', '%f', '%d', '%d', '%s', '%s', '%d', '%s', '%s', '%s', '%s'];
+        // Formats follow insertOrUpdateSubscription field order (incl. cycle_due_at — PB-1125).
+        $format = ['%d', '%f', '%f', '%d', '%f', '%d', '%d', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s'];
         $table = $wpdb->prefix . 'pagbank_recurring';
 
         $existingSubscription = $wpdb->get_row($wpdb->prepare(
