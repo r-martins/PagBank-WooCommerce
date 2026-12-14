@@ -349,7 +349,7 @@ trait ProcessPayment
             }
 
             if ($shouldBeStatus == 'ACTIVE') {
-                // PB-1125: shift (from now) vs keep_anchor (from cycle_due_at); always refresh cycle_due_at.
+                // PB-1125: global calendar (shift vs keep_anchor); always refresh cycle_due_at.
                 $nextBillAt = $recurringHelper->calculateNextBillAfterSuccessfulCharge(
                     $frequency,
                     $cycle,

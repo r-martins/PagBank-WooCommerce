@@ -144,19 +144,19 @@ return array(
                 'pagbank-connect'
             )),
 	],
-    // PB-1125: after a successful retry, keep calendar due date or shift from payment day.
+    // PB-1125: global calendar policy (retry recovery, unpause, successful renewals).
     [
-        'id'          => 'woocommerce_rm-pagbank-recurring_billing_date_on_recovery',
-        'title'       => __( 'Data da próxima cobrança após recuperação', 'pagbank-connect' ),
+        'id'          => 'woocommerce_rm-pagbank-recurring_billing_calendar',
+        'title'       => __( 'Calendário da próxima cobrança', 'pagbank-connect' ),
         'type'        => 'select',
         'default'     => 'shift',
         'options'     => [
-            'shift'       => __( 'A partir da data do pagamento bem-sucedido (padrão)', 'pagbank-connect' ),
+            'shift'       => __( 'A partir do pagamento ou da retomada (padrão)', 'pagbank-connect' ),
             'keep_anchor' => __( 'Manter a data original do ciclo (ex.: sempre dia 10)', 'pagbank-connect' ),
         ],
         'desc_tip'    => esc_html(
             __(
-                'Quando uma cobrança falha e depois uma tentativa passa: “a partir do pagamento” conta o próximo ciclo desde o dia do sucesso; “manter a data original” preserva o calendário do plano (o intervalo até a próxima pode ficar menor se o pagamento atrasou). As tentativas de retry não alteram a data oficial do ciclo.',
+                'Define como a data oficial do ciclo (cycle_due_at) avança após um pagamento bem-sucedido ou ao retomar uma assinatura pausada. “A partir do pagamento/retomada” conta o próximo ciclo desde esse momento. “Manter a data original” preserva o dia do calendário (ex.: sempre dia 10); meses pausados ou falhos não são cobrados — só a próxima data futura do ciclo. Tentativas de retry não alteram a data oficial.',
                 'pagbank-connect'
             )
         ),

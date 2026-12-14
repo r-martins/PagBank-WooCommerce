@@ -568,10 +568,7 @@ class Connect
                     'clear_cart' => Params::getRecurringConfig('recurring_clear_cart', 'no'),
                     'recurring_retry_charge' => Params::getRecurringConfig('recurring_retry_charge', 'yes'),
                     'recurring_retry_attempts' => Params::getRecurringConfig('recurring_retry_attempts', '3'),
-                    'billing_date_on_recovery' => Params::getRecurringConfig(
-                        'recurring_billing_date_on_recovery',
-                        'shift'
-                    ),
+                    'billing_calendar' => \RM_PagBank\Helpers\Recurring::getBillingCalendarMode(),
                     'needs_retoken' => get_option('rm_pagbank_recurring_needs_retoken', 'no'),
                 ],
                 'redirect' => [
@@ -1037,6 +1034,20 @@ class Connect
                 );
                 update_option('pagbank_db_version', '5.2.2');
             }
+        }
+
+        // PB-1125: rename billing calendar option (recovery → global calendar).
+        if (version_compare((string) get_option('pagbank_db_version'), '5.2.3', '<')) {
+            $oldOpt = 'woocommerce_rm-pagbank-recurring_billing_date_on_recovery';
+            $newOpt = 'woocommerce_rm-pagbank-recurring_billing_calendar';
+            $oldVal = get_option($oldOpt, false);
+            if ($oldVal !== false && get_option($newOpt, false) === false) {
+                update_option($newOpt, $oldVal);
+            }
+            if ($oldVal !== false) {
+                delete_option($oldOpt);
+            }
+            update_option('pagbank_db_version', '5.2.3');
         }
     }
 
