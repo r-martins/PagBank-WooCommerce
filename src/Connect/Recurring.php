@@ -1236,41 +1236,88 @@ class Recurring
      */
     public function addManageSubscriptionEditAction(): void
     {
-        $subscriptionId = filter_input(INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT);
-        $action = htmlspecialchars($_GET['action'], ENT_QUOTES, 'UTF-8');
-        
+        // Prefer $_GET (WP style) so values are consistent in CLI/tests and real requests.
+        $subscriptionId = isset($_GET['id']) ? absint(wp_unslash($_GET['id'])) : 0;
+        $action = isset($_GET['action']) ? sanitize_key(wp_unslash((string) $_GET['action'])) : '';
+
         $referrer = wp_get_referer() ? wp_get_referer() : home_url();
-        if (empty($subscriptionId) || empty($action)) {
+        if ($subscriptionId <= 0 || $action === '') {
             \wc_add_notice(__('Ação inválida. Verifique se o identificador da assinatura é válido.', 'pagbank-connect'), 'error');
             wp_safe_redirect($referrer);
             return;
         }
 
         $subscription = $this->getSubscription($subscriptionId);
-        if ( ! $subscription->id ) {
+        if (!$subscription || empty($subscription->id)) {
             \wc_add_notice(__('Assinatura não encontrada.', 'pagbank-connect'), 'error');
             wp_safe_redirect($referrer);
             return;
         }
         $order = wc_get_order($subscription->initial_order_id);
-        if ( ! is_admin()) {
-            if ( ! is_user_logged_in() ) {
-                wp_die(
-                    esc_html( __('Você precisa estar logado para acessar esta página.', 'pagbank-connect') ),
-                    esc_html( __('Acesso Negado', 'pagbank-connect', ['response' => 403]) )
-                );
-            }
+        if (!$order) {
+            \wc_add_notice(__('Pedido inicial da assinatura não encontrado.', 'pagbank-connect'), 'error');
+            wp_safe_redirect($referrer);
+            return;
         }
-        
-        // if not an admin, check if the user is the owner of the subscription
-        if ( ! current_user_can('manage_options') && $order->get_customer_id() != get_current_user_id()) {
+
+        if (!is_user_logged_in()) {
             wp_die(
-                esc_html( __('Você não tem permissão para acessar esta página.', 'pagbank-connect') ),
-                esc_html( __('Acesso Negado', 'pagbank-connect', ['response' => 403]) )
+                esc_html(__('Você precisa estar logado para acessar esta página.', 'pagbank-connect')),
+                esc_html(__('Acesso Negado', 'pagbank-connect')),
+                ['response' => 403]
             );
         }
 
-        if ( ! method_exists($this, $action . 'SubscriptionAction')) {
+        $isStoreManager = $this->userCanManageSubscriptions();
+        // Owner may manage own subscription; store managers may manage any.
+        if (!$isStoreManager && (int) $order->get_customer_id() !== (int) get_current_user_id()) {
+            wp_die(
+                esc_html(__('Você não tem permissão para acessar esta página.', 'pagbank-connect')),
+                esc_html(__('Acesso Negado', 'pagbank-connect')),
+                ['response' => 403]
+            );
+        }
+
+        // PB-1124: CSRF — every action requires a valid nonce bound to action + subscription id.
+        $nonce = isset($_REQUEST['_wpnonce'])
+            ? sanitize_text_field(wp_unslash((string) $_REQUEST['_wpnonce']))
+            : '';
+        if (!wp_verify_nonce($nonce, RecurringHelper::subscriptionActionNonceName($action, $subscriptionId))) {
+            wp_die(
+                esc_html(__('Falha de segurança (nonce). Recarregue a página e tente novamente.', 'pagbank-connect')),
+                esc_html(__('Acesso Negado', 'pagbank-connect')),
+                ['response' => 403]
+            );
+        }
+
+        // PB-1124: edit (recurring_amount) is admin/store-manager only — never the customer owner.
+        if ($action === 'edit' && !$isStoreManager) {
+            wp_die(
+                esc_html(__('Você não tem permissão para editar o valor desta assinatura.', 'pagbank-connect')),
+                esc_html(__('Acesso Negado', 'pagbank-connect')),
+                ['response' => 403]
+            );
+        }
+
+        // PB-1124: enforce merchant settings on the server (UI already hides the buttons).
+        if (!$isStoreManager) {
+            if ($action === 'cancel' && Params::getRecurringConfig('recurring_customer_can_cancel', 'yes') === 'no') {
+                wp_die(
+                    esc_html(__('O cancelamento de assinaturas pelo cliente está desabilitado.', 'pagbank-connect')),
+                    esc_html(__('Acesso Negado', 'pagbank-connect')),
+                    ['response' => 403]
+                );
+            }
+            if ($action === 'pause' && Params::getRecurringConfig('recurring_customer_can_pause', 'yes') === 'no') {
+                wp_die(
+                    esc_html(__('A pausa de assinaturas pelo cliente está desabilitada.', 'pagbank-connect')),
+                    esc_html(__('Acesso Negado', 'pagbank-connect')),
+                    ['response' => 403]
+                );
+            }
+        }
+
+        if (!method_exists($this, $action . 'SubscriptionAction')) {
             \wc_add_notice(__('Ação não implementada.', 'pagbank-connect'), 'error');
             wp_safe_redirect($referrer);
             return;
@@ -1278,7 +1325,14 @@ class Recurring
 
         $this->{$action . 'SubscriptionAction'}($subscription);
         wp_safe_redirect($referrer);
+    }
 
+    /**
+     * Store manager / admin capability for recurring management (PB-1124).
+     */
+    private function userCanManageSubscriptions(): bool
+    {
+        return current_user_can('manage_woocommerce') || current_user_can('manage_options');
     }
 
     /**
@@ -1676,15 +1730,24 @@ class Recurring
      * @noinspection PhpUnused*/
     public function editSubscriptionAction(\stdClass $subscription): void
     {
-        $recurringAmount = sanitize_text_field($_POST['recurring_amount']);
+        // Defense in depth (PB-1124): never allow customers to change recurring_amount.
+        if (!$this->userCanManageSubscriptions()) {
+            wp_die(
+                esc_html(__('Você não tem permissão para editar o valor desta assinatura.', 'pagbank-connect')),
+                esc_html(__('Acesso Negado', 'pagbank-connect')),
+                ['response' => 403]
+            );
+        }
+
+        $recurringAmount = sanitize_text_field(wp_unslash((string) ($_POST['recurring_amount'] ?? '')));
         $recurringAmount = preg_replace('/[^0-9,.]/', '', $recurringAmount);
         $recurringAmount = str_replace(['.', ','], ['', '.'], $recurringAmount);
         $recurringAmount = floatval(number_format((float) $recurringAmount, 2, '.', ''));
         $update = $this->updateSubscription($subscription, [
             'recurring_amount' => $recurringAmount,
         ]);
-        $fromAdmin = 'ADMIN'; //phpcs:ignore WordPress.Security.NonceVerification
-        if ($update){
+        $fromAdmin = 'ADMIN';
+        if ($update) {
             $this->addNotice(__('Assinatura atualizada com sucesso.', 'pagbank-connect'), $fromAdmin, 'success');
             return;
         }

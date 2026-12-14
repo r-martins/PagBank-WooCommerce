@@ -23,9 +23,17 @@ class SubscriptionEdit extends SubscriptionDetails
         $this->display_tablenav( 'top' );
 
         $this->screen->render_screen_reader_content( 'heading_list' );
-        $action = Recurring::subscriptionActionUrl('edit', $this->subscription)
+        $action = Recurring::subscriptionActionUrl('edit', $this->subscription);
         ?>
-        <form method="post" action="<?php echo $action ?>">
+        <form method="post" action="<?php echo esc_url($action); ?>">
+            <?php
+            // PB-1124: body nonce in addition to the signed action URL.
+            wp_nonce_field(
+                Recurring::subscriptionActionNonceName('edit', (int) $this->subscription->id),
+                '_wpnonce',
+                false
+            );
+            ?>
             <table class="wp-list-table <?php echo esc_attr(implode(' ', $this->get_table_classes())); ?>">
                 <?php $this->print_table_description(); ?>
                 <thead>
