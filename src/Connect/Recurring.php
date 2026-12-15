@@ -1983,28 +1983,71 @@ class Recurring
      * @noinspection PhpUnused*/
     public function editSubscriptionAction(\stdClass $subscription): void
     {
-        // Defense in depth (PB-1124): never allow customers to change recurring_amount.
+        // Defense in depth (PB-1124): never allow customers to change amount/status/dates.
         if (!$this->userCanManageSubscriptions()) {
             wp_die(
-                esc_html(__('Você não tem permissão para editar o valor desta assinatura.', 'pagbank-connect')),
+                esc_html(__('Você não tem permissão para editar esta assinatura.', 'pagbank-connect')),
                 esc_html(__('Acesso Negado', 'pagbank-connect')),
                 ['response' => 403]
             );
         }
 
-        $recurringAmount = sanitize_text_field(wp_unslash((string) ($_POST['recurring_amount'] ?? '')));
-        $recurringAmount = preg_replace('/[^0-9,.]/', '', $recurringAmount);
-        $recurringAmount = str_replace(['.', ','], ['', '.'], $recurringAmount);
-        $recurringAmount = floatval(number_format((float) $recurringAmount, 2, '.', ''));
-        $update = $this->updateSubscription($subscription, [
-            'recurring_amount' => $recurringAmount,
-        ]);
         $fromAdmin = 'ADMIN';
+        $data = [];
+
+        if (isset($_POST['recurring_amount'])) {
+            $recurringAmount = sanitize_text_field(wp_unslash((string) $_POST['recurring_amount']));
+            $recurringAmount = preg_replace('/[^0-9,.]/', '', $recurringAmount);
+            $recurringAmount = str_replace(['.', ','], ['', '.'], $recurringAmount);
+            $data['recurring_amount'] = floatval(number_format((float) $recurringAmount, 2, '.', ''));
+        }
+
+        // PB-1126: admin may set status + billing dates (logged via updateSubscription).
+        if (isset($_POST['status'])) {
+            $status = strtoupper(sanitize_key(wp_unslash((string) $_POST['status'])));
+            $allowed = array_keys(RecurringHelper::getAllStatuses());
+            if (!in_array($status, $allowed, true)) {
+                $this->addNotice(__('Status inválido.', 'pagbank-connect'), $fromAdmin, 'error');
+                return;
+            }
+            $data['status'] = $status;
+        }
+
+        foreach (['next_bill_at', 'cycle_due_at'] as $dateField) {
+            if (!isset($_POST[$dateField])) {
+                continue;
+            }
+            $raw = sanitize_text_field(wp_unslash((string) $_POST[$dateField]));
+            if ($raw === '') {
+                continue;
+            }
+            try {
+                $data[$dateField] = RecurringHelper::parseDateTimeLocalToGmt($raw);
+            } catch (Exception $e) {
+                $this->addNotice(
+                    sprintf(
+                        /* translators: %s: field name */
+                        __('Data inválida em %s.', 'pagbank-connect'),
+                        $dateField
+                    ),
+                    $fromAdmin,
+                    'error'
+                );
+                return;
+            }
+        }
+
+        if ($data === []) {
+            $this->addNotice(__('Nenhuma alteração enviada.', 'pagbank-connect'), $fromAdmin, 'error');
+            return;
+        }
+
+        $update = $this->updateSubscription($subscription, $data);
         if ($update) {
             $this->addNotice(__('Assinatura atualizada com sucesso.', 'pagbank-connect'), $fromAdmin, 'success');
             return;
         }
-        $this->addNotice('Não foi possível atualizar a assinatura.', $fromAdmin, 'error');
+        $this->addNotice(__('Não foi possível atualizar a assinatura.', 'pagbank-connect'), $fromAdmin, 'error');
     }
 
     public function changePaymentMethodSubscriptionAction(\stdClass $subscription): void
@@ -2250,10 +2293,21 @@ class Recurring
         $skipChangelog = !empty($data['_skip_changelog']);
         unset($data['_skip_changelog']);
 
+        $formats = [];
+        foreach ($data as $value) {
+            if (is_int($value)) {
+                $formats[] = '%d';
+            } elseif (is_float($value)) {
+                $formats[] = '%f';
+            } else {
+                $formats[] = '%s';
+            }
+        }
+
         $update = $wpdb->update($wpdb->prefix . 'pagbank_recurring',
             $data,
             ['id' => $subscription->id],
-            ['%s', '%s', '%s'],
+            $formats,
             ['%d']
         );
         

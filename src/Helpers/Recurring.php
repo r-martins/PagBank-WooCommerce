@@ -46,7 +46,51 @@ class Recurring
             'PENDING_CANCEL' => __('Cancelamento Pendente', 'pagbank-connect'),
             'SUSPENDED' => __('Suspenso', 'pagbank-connect'),
             'PENDING' => __('Pendente', 'pagbank-connect'),
-            'CANCELED' => __('Cancelado', 'pagbank-connect'),];
+            'CANCELED' => __('Cancelado', 'pagbank-connect'),
+            'COMPLETED' => __('Finalizado', 'pagbank-connect'),
+        ];
+    }
+
+    /**
+     * Format a GMT MySQL datetime for <input type="datetime-local"> in site timezone (PB-1126).
+     */
+    public static function formatDateTimeLocalInput(?string $gmtMysql): string
+    {
+        if ($gmtMysql === null || $gmtMysql === '' || $gmtMysql === '0000-00-00 00:00:00') {
+            return '';
+        }
+        try {
+            $dt = new DateTime($gmtMysql, new DateTimeZone('GMT'));
+            $dt->setTimezone(wp_timezone());
+
+            return $dt->format('Y-m-d\TH:i:s');
+        } catch (Exception $e) {
+            return '';
+        }
+    }
+
+    /**
+     * Parse datetime-local (site TZ) into GMT MySQL datetime (PB-1126).
+     *
+     * @throws Exception
+     */
+    public static function parseDateTimeLocalToGmt(string $localValue): string
+    {
+        $localValue = trim(str_replace('T', ' ', $localValue));
+        if ($localValue === '') {
+            throw new Exception('empty_datetime');
+        }
+        // Allow Y-m-d H:i or Y-m-d H:i:s
+        if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $localValue)) {
+            $localValue .= ':00';
+        }
+        $dt = DateTime::createFromFormat('Y-m-d H:i:s', $localValue, wp_timezone());
+        if (!$dt instanceof DateTime) {
+            throw new Exception('invalid_datetime');
+        }
+        $dt->setTimezone(new DateTimeZone('GMT'));
+
+        return $dt->format('Y-m-d H:i:s');
     }
 
     public static function getFriendlyType($type): string
