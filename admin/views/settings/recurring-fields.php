@@ -107,6 +107,23 @@ return array(
         'description' => '',
         'default'     => 'yes'
     ],
+    // PB-1126: customer may move next charge earlier / later (ACTIVE only).
+    [
+        'id'          => 'woocommerce_rm-pagbank-recurring_customer_can_advance',
+        'title'       => __( 'Permitir que o cliente antecipe a próxima cobrança?', 'pagbank-connect'),
+        'label'       => __( 'Permitir', 'pagbank-connect' ),
+        'type'        => 'checkbox',
+        'description' => __( 'Na conta do cliente (assinatura ativa), permite escolher uma data entre hoje e o vencimento atual. Se escolher hoje, a cobrança pode ser processada na hora.', 'pagbank-connect' ),
+        'default'     => 'no'
+    ],
+    [
+        'id'          => 'woocommerce_rm-pagbank-recurring_customer_can_postpone',
+        'title'       => __( 'Permitir que o cliente adie a próxima cobrança?', 'pagbank-connect'),
+        'label'       => __( 'Permitir', 'pagbank-connect' ),
+        'type'        => 'checkbox',
+        'description' => __( 'Na conta do cliente (assinatura ativa), permite adiar o vencimento em até 365 dias (filtrável).', 'pagbank-connect' ),
+        'default'     => 'no'
+    ],
     [
         'id'          => 'woocommerce_rm-pagbank-recurring_clear_cart',
         'title'       => __( 'Ao adicionar um produto recorrente', 'pagbank-connect'),

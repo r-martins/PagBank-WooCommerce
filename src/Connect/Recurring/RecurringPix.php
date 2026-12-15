@@ -264,6 +264,18 @@ final class RecurringPix
     }
 
     /**
+     * Immediate PIX cycle notice (e.g. customer advanced charge to today) — PB-1126.
+     * Does not create the QR; e-mail/account link creates the cycle order on demand.
+     */
+    public static function notifyDueNow(stdClass $subscription): void
+    {
+        if (!self::isPixSubscription($subscription)) {
+            return;
+        }
+        self::sendLinkEmail($subscription, 'overdue');
+    }
+
+    /**
      * Creates a fresh token and sends the e-mail.
      *
      * @param stdClass $subscription
