@@ -136,6 +136,20 @@ if ( ! empty( $actions ) ) {
                         value="<?php echo esc_attr( $mode === 'advance' ? $bounds['today'] : $bounds['min'] ); ?>"
                     />
                 </p>
+                <?php
+                $quickPresets = rm_pagbank_reschedule_quick_presets( $mode, $bounds );
+                if ( ! empty( $quickPresets ) ) :
+                    ?>
+                <p class="rm-pagbank-reschedule-quick" role="group" aria-label="<?php echo esc_attr__( 'Atalhos de data', 'pagbank-connect' ); ?>">
+                    <?php foreach ( $quickPresets as $preset ) : ?>
+                        <button
+                            type="button"
+                            class="rm-pagbank-reschedule-quick-btn"
+                            data-rm-pagbank-reschedule-date="<?php echo esc_attr( $preset['ymd'] ); ?>"
+                        ><?php echo esc_html( $preset['label'] ); ?></button>
+                    <?php endforeach; ?>
+                </p>
+                <?php endif; ?>
                 <p class="rm-pagbank-reschedule-actions">
                     <button type="submit" class="woocommerce-button button">
                         <?php echo esc_html__( 'Confirmar', 'pagbank-connect' ); ?>
@@ -145,6 +159,80 @@ if ( ! empty( $actions ) ) {
         </div>
         <?php
     }
+}
+
+/**
+ * Quick date presets for advance/postpone (only dates within min/max).
+ *
+ * @param array{min: string, max: string, due_ymd: string, today: string} $bounds
+ * @return list<array{label: string, ymd: string}>
+ */
+function rm_pagbank_reschedule_quick_presets( string $mode, array $bounds ): array {
+    $min = $bounds['min'] ?? '';
+    $max = $bounds['max'] ?? '';
+    $today = $bounds['today'] ?? '';
+    $dueYmd = $bounds['due_ymd'] ?? '';
+    if ( $min === '' || $max === '' ) {
+        return [];
+    }
+
+    $tz = wp_timezone();
+    $addDays = static function ( string $ymd, int $days ) use ( $tz ): string {
+        $dt = \DateTime::createFromFormat( 'Y-m-d', $ymd, $tz );
+        if ( ! $dt instanceof \DateTime ) {
+            return '';
+        }
+        $dt->modify( ( $days >= 0 ? '+' : '' ) . $days . ' days' );
+
+        return $dt->format( 'Y-m-d' );
+    };
+
+    if ( $mode === 'advance' ) {
+        $candidates = [
+            [
+                'label' => __( 'Hoje', 'pagbank-connect' ),
+                'ymd'   => $today,
+            ],
+            [
+                'label' => __( 'Amanhã', 'pagbank-connect' ),
+                'ymd'   => $addDays( $today, 1 ),
+            ],
+            [
+                'label' => __( 'Semana que vem', 'pagbank-connect' ),
+                'ymd'   => $addDays( $today, 7 ),
+            ],
+        ];
+    } else {
+        $candidates = [
+            [
+                'label' => __( '+7 dias', 'pagbank-connect' ),
+                'ymd'   => $addDays( $dueYmd, 7 ),
+            ],
+            [
+                'label' => __( '+15 dias', 'pagbank-connect' ),
+                'ymd'   => $addDays( $dueYmd, 15 ),
+            ],
+        ];
+    }
+
+    $out = [];
+    $seen = [];
+    foreach ( $candidates as $candidate ) {
+        $ymd = (string) ( $candidate['ymd'] ?? '' );
+        if ( $ymd === '' || isset( $seen[ $ymd ] ) ) {
+            continue;
+        }
+        if ( $ymd < $min || $ymd > $max ) {
+            continue;
+        }
+        $seen[ $ymd ] = true;
+        $out[] = [
+            'label' => (string) $candidate['label'],
+            'ymd'   => $ymd,
+        ];
+    }
+
+    return $out;
 }
 
 function subscriptionActionButtonsUrl($endpoint, $subscription){

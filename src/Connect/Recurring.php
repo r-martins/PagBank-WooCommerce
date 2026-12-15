@@ -1254,17 +1254,22 @@ class Recurring
             return;
         }
 
+        $cssPath = WC_PAGSEGURO_CONNECT_BASE_DIR . '/public/css/recurring.css';
+        $jsPath = WC_PAGSEGURO_CONNECT_BASE_DIR . '/public/js/recurring-reschedule.js';
+        $cssVer = file_exists($cssPath) ? (string) filemtime($cssPath) : (defined('WC_PAGSEGURO_CONNECT_VERSION') ? WC_PAGSEGURO_CONNECT_VERSION : null);
+        $jsVer = file_exists($jsPath) ? (string) filemtime($jsPath) : (defined('WC_PAGSEGURO_CONNECT_VERSION') ? WC_PAGSEGURO_CONNECT_VERSION : null);
+
         wp_enqueue_style(
             'rm-pagbank-recurring',
             plugins_url('public/css/recurring.css', WC_PAGSEGURO_CONNECT_PLUGIN_FILE),
             [],
-            defined('WC_PAGSEGURO_CONNECT_VERSION') ? WC_PAGSEGURO_CONNECT_VERSION : null
+            $cssVer
         );
         wp_enqueue_script(
             'rm-pagbank-recurring-reschedule',
             plugins_url('public/js/recurring-reschedule.js', WC_PAGSEGURO_CONNECT_PLUGIN_FILE),
             [],
-            defined('WC_PAGSEGURO_CONNECT_VERSION') ? WC_PAGSEGURO_CONNECT_VERSION : null,
+            $jsVer,
             true
         );
     }
