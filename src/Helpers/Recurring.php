@@ -205,7 +205,9 @@ class Recurring
      * Next bill after a successful recurring charge (PB-1125).
      *
      * - shift (default): from now + cycle.
-     * - keep_anchor: from cycle_due_at + one cycle (never charges skipped periods).
+     * - keep_anchor: from cycle_due_at + cycle(s) until the result is in the future
+     *   (preserves calendar day; does not invent extra charges for skipped periods —
+     *   the charge that just succeeded is the only one for this resume/recovery).
      *
      * Retry cron must not change cycle_due_at — only next_bill_at.
      */
@@ -214,17 +216,26 @@ class Recurring
         int $cycle,
         ?\stdClass $subscription = null
     ): DateTime {
-        $from = null;
-        if (self::getBillingCalendarMode() === 'keep_anchor') {
-            $from = $this->getCycleDueDate($subscription);
+        if (self::getBillingCalendarMode() !== 'keep_anchor') {
+            return $this->calculateNextBillingDate($frequency, $cycle, null, null);
         }
 
-        return $this->calculateNextBillingDate($frequency, $cycle, null, $from);
+        $from = $this->getCycleDueDate($subscription);
+        $next = $this->calculateNextBillingDate($frequency, $cycle, null, $from);
+        $now = new DateTime('now', new DateTimeZone('GMT'));
+        // After a long pause + immediate charge, +1 cycle may still be in the past —
+        // advance the *schedule* only so ACTIVE is not due again on the next cron tick.
+        $guard = 0;
+        while ($next <= $now && $guard < 1200) {
+            $next = $this->calculateNextBillingDate($frequency, $cycle, null, $next);
+            $guard++;
+        }
+
+        return $next;
     }
 
     /**
      * Advance cycle_due_at by whole cycles until it is strictly in the future (GMT).
-     * Used on unpause with keep_anchor — skips paused periods without charging them.
      */
     public function nextFutureCycleDue(\stdClass $subscription): DateTime
     {
@@ -236,12 +247,10 @@ class Recurring
         }
 
         $now = new DateTime('now', new DateTimeZone('GMT'));
-        // If still in the future, keep it (unpause before the original due).
         if ($due > $now) {
             return $due;
         }
 
-        // Walk forward one cycle at a time (date only — never invent back-charges).
         $guard = 0;
         while ($due <= $now && $guard < 1200) {
             $due = $this->calculateNextBillingDate($frequency, $cycle, null, $due);

@@ -1675,28 +1675,21 @@ class Recurring
             return;
         }
 
-        $recHelper = new RecurringHelper();
         $calendarMode = RecurringHelper::getBillingCalendarMode();
         $nextBill = $subscription->next_bill_at;
         $cycleDue = $subscription->cycle_due_at ?? $subscription->next_bill_at;
         $isDueNow = gmdate('U', strtotime((string) $nextBill)) <= gmdate('U');
         $chargeNow = false;
 
-        // PB-1125: global calendar — never charge paused/missed periods.
+        // PB-1125: overdue on unpause always charges once (ACTIVE unpaid would unlock restricted content).
+        // Calendar mode only decides the *next* due after that payment succeeds — not whether to charge now.
         if ($isDueNow) {
-            if ($calendarMode === 'keep_anchor') {
-                // Next future anniversary only; months while paused are skipped (not billed).
-                $futureDue = $recHelper->nextFutureCycleDue($subscription)->format('Y-m-d H:i:s');
-                $nextBill = $futureDue;
-                $cycleDue = $futureDue;
-                $status = 'ACTIVE';
-                $chargeNow = false;
-            } else {
-                // shift: restart billing from resume (one charge now for the new period).
-                $nextBill = gmdate('Y-m-d H:i:s');
+            $nextBill = gmdate('Y-m-d H:i:s');
+            $status = 'PENDING';
+            $chargeNow = true;
+            if ($calendarMode === 'shift') {
+                // Restart the business due from resume; keep_anchor keeps the existing cycle_due_at.
                 $cycleDue = $nextBill;
-                $status = 'PENDING';
-                $chargeNow = true;
             }
         }
 
