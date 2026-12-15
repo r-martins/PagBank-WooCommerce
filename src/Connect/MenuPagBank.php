@@ -399,6 +399,9 @@ class MenuPagBank
         $subscriptionDetailsListTable->prepare_items();
         $subscriptionDetailsListTable->display();
 
+        // PB-1126: history also on the edit screen.
+        self::renderSubscriptionChangelog((int) $subscription->id);
+
         echo '</div>';
     }
     
