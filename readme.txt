@@ -5,7 +5,7 @@ Donate link: https://github.com/sponsors/r-martins
 Requires at least: 4.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 5.2.1
+Stable tag: 5.3.0
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 Receba no PagBank, MercadoPago ou outro banco com PIX, Cartão de Crédito, Recorrência + Envio Fácil com Taxas Ainda Menores a partir de 0,60%.
@@ -230,7 +230,7 @@ Sim! Você pode [configurar descontos percentuais ou fixos](https://ajuda.pbinte
 
 == Changelog ==
 
-= 5.2.2 =
+= 5.3.0 =
 * Novidade: o lojista pode permitir que o assinante **antecipe** ou **adie** a próxima cobrança (assinatura ativa), com seletor de data na Minha Conta. Antecipar aceita de hoje até o vencimento; adiar, do dia seguinte até 365 dias. Se a data for hoje/vencida, cartão cobra na hora; PIX envia o e-mail com o link (sem redirecionar para o QR).
 * Melhoria: atalhos rápidos de data ao antecipar/adiar (Hoje, Amanhã, Semana que vem / +7 e +15 dias).
 * Novidade: na edição da assinatura no admin, é possível alterar **status**, **próxima cobrança** e **vencimento do ciclo**, além do valor recorrente.
