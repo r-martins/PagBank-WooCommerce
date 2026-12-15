@@ -219,21 +219,8 @@ class RecurringOrder
         $order->set_payment_method_title($initialOrder->get_payment_method_title('edit'));
         $order->set_payment_method($initialOrder->get_payment_method('edit'));
 
-        /**
-         * Charged total for the child order (after discount remaining, before save).
-         *
-         * @param float    $total
-         * @param object   $subscription
-         * @param WC_Order $initialOrder
-         * @param WC_Order $order
-         */
-        $total = (float) apply_filters(
-            'pagbank_recurring_child_order_total',
-            $total,
-            $subscription,
-            $initialOrder,
-            $order
-        );
+        // Charged amount always comes from subscription recurring_amount (± remaining discount).
+        // No filter here: silent total overrides break support/audit (use admin Valor Recorrente).
         $order->set_total($total);
 
         $shipping = new WC_Order_Item_Shipping();
