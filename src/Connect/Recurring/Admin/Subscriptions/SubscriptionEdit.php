@@ -70,8 +70,6 @@ class SubscriptionEdit extends SubscriptionDetails
         parent::prepare_items();
 
         // PB-1126: always expose billing dates on the edit form (even if currently empty / not ACTIVE).
-        $date_format = get_option('date_format');
-        $time_format = get_option('time_format');
         $hasNext = false;
         $hasCycle = false;
         foreach ($this->items as $row) {
@@ -86,9 +84,7 @@ class SubscriptionEdit extends SubscriptionDetails
             $nextRaw = $this->subscription->next_bill_at ?? '';
             $this->items[] = [
                 'name'  => 'Próxima Cobrança',
-                'value' => $nextRaw
-                    ? date_i18n($date_format . ' ' . $time_format, strtotime((string) $nextRaw))
-                    : '',
+                'value' => $nextRaw ? Recurring::formatGmt((string) $nextRaw) : '',
             ];
         }
         if (!$hasCycle) {
@@ -96,7 +92,7 @@ class SubscriptionEdit extends SubscriptionDetails
             $this->items[] = [
                 'name'  => __('Vencimento do ciclo', 'pagbank-connect'),
                 'value' => ($cycleRaw && $cycleRaw !== '0000-00-00 00:00:00')
-                    ? date_i18n($date_format . ' ' . $time_format, strtotime((string) $cycleRaw))
+                    ? Recurring::formatGmt((string) $cycleRaw)
                     : '',
             ];
         }

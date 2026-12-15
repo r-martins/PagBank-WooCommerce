@@ -371,13 +371,13 @@ class RecurringsReport extends WC_Admin_Report
                                 <td>
                                     <?php
                                     if ($row->next_bill_at && $row->next_bill_at !== '0000-00-00 00:00:00') {
-                                        echo esc_html(date('d/m/Y', strtotime($row->next_bill_at)));
+                                        echo esc_html(\RM_PagBank\Helpers\Recurring::formatGmt($row->next_bill_at, 'd/m/Y'));
                                     } else {
                                         echo '-';
                                     }
                                     ?>
                                 </td>
-                                <td><?php echo esc_html(date('d/m/Y H:i', strtotime($row->created_at))); ?></td>
+                                <td><?php echo esc_html(\RM_PagBank\Helpers\Recurring::formatGmt($row->created_at, 'd/m/Y H:i')); ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

@@ -32,7 +32,7 @@ echo sprintf(
         'pagbank-connect'
     ),
     $subscription->id,
-    wp_date('d/m/Y', strtotime($subscription->next_bill_at)) . "\n\n"
+    \RM_PagBank\Helpers\Recurring::formatGmt($subscription->next_bill_at, 'd/m/Y') . "\n\n"
 );
 
 /*

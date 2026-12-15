@@ -5,6 +5,7 @@
  */
 use RM_PagBank\Connect;
 use RM_PagBank\Connect\Recurring\RecurringEmails;
+use RM_PagBank\Helpers\Recurring as RecurringHelper;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -96,11 +97,13 @@ if ( ! class_exists( 'PausedSubscription', false ) ) :
             $this->subscription = $subscription;
             $this->mergePlaceholders($subscription);
             
-            if ($subscription->next_bill_at)
-                $this->placeholders['{next_bill_at}'] = gmdate('d/m/Y', strtotime($subscription->next_bill_at));
-            
-            if ($subscription->paused_at) 
-                $this->placeholders['{paused_at}'] = gmdate('d/m/Y', strtotime($subscription->paused_at));
+            if ($subscription->next_bill_at) {
+                $this->placeholders['{next_bill_at}'] = RecurringHelper::formatGmt($subscription->next_bill_at, 'd/m/Y');
+            }
+
+            if ($subscription->paused_at) {
+                $this->placeholders['{paused_at}'] = RecurringHelper::formatGmt($subscription->paused_at, 'd/m/Y');
+            }
 
 			if ( $this->is_enabled() && $this->get_recipient() ) {
 				$this->send( $this->get_recipient(), $this->get_subject(), $this->get_content(), $this->get_headers(), $this->get_attachments() );

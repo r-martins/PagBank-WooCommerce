@@ -1608,8 +1608,9 @@ class Recurring
     {
         global $wpdb;
         $initialOrder = wc_get_order($subscription->initial_order_id);
-        $nextBill = wp_date('U', strtotime($subscription->next_bill_at));
-        $newStatus = ($nextBill < time()) ? 'CANCELED' : 'PENDING_CANCEL';
+        $dueGmt = (new RecurringHelper())->getCycleDueDate($subscription);
+        $nextBillTs = $dueGmt ? $dueGmt->getTimestamp() : 0;
+        $newStatus = ($nextBillTs <= time()) ? 'CANCELED' : 'PENDING_CANCEL';
         $update = $wpdb->update($wpdb->prefix . 'pagbank_recurring',
             ['canceled_at' => gmdate('Y/m/d H:i:s'), 'status' => $newStatus, 'canceled_reason' => $reason],
             ['id' => $subscription->id],
