@@ -151,12 +151,12 @@ return array(
         'type'        => 'select',
         'default'     => 'shift',
         'options'     => [
-            'shift'       => __( 'A partir do pagamento bem-sucedido (padrão)', 'pagbank-connect' ),
+            'shift'       => __( 'A partir do pagamento ou da retomada (padrão)', 'pagbank-connect' ),
             'keep_anchor' => __( 'Manter a data original do ciclo (ex.: sempre dia 10)', 'pagbank-connect' ),
         ],
         'desc_tip'    => esc_html(
             __(
-                'Define só a data da *próxima* cobrança após um pagamento bem-sucedido (incluindo retry ou cobrança ao despausar uma assinatura já vencida). Assinatura vencida ao despausar é sempre cobrada na hora — não fica ACTIVE sem pagar. “A partir do pagamento” conta o próximo ciclo desde o sucesso. “Manter a data original” preserva o dia do calendário (ex.: sempre dia 10). Tentativas de retry não alteram a data oficial do ciclo.',
+                'Define só a data da *próxima* cobrança após um pagamento com sucesso (retry ou cobrança ao despausar). Assinatura vencida ao despausar é sempre cobrada na hora — não fica ACTIVE sem pagar. “A partir do pagamento ou da retomada” conta o próximo ciclo desde esse sucesso. “Manter a data original” preserva o dia do calendário (ex.: sempre dia 10). Tentativas de retry não alteram a data oficial do ciclo.',
                 'pagbank-connect'
             )
         ),
