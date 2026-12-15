@@ -237,6 +237,7 @@ Sim! Você pode [configurar descontos percentuais ou fixos](https://ajuda.pbinte
 * Novidade: **histórico** de alterações críticas da assinatura no admin (quem alterou, de → para): antecipar/adiar, valor, status (pausa, retomada, cancelamento, suspensão etc.).
 * Melhoria: calendário de cobrança da recorrência — opção global para **manter o dia de vencimento do ciclo** após pagamento/retomada, ou **remarcar a partir do pagamento ou retomada**. Retomada de assinatura vencida passa a cobrar o ciclo devido (sem deixar acesso liberado sem pagamento).
 * Correção: datas da assinatura (próxima cobrança, criada em, etc.) passam a ser **exibidas no fuso da loja**; gravação e processamento continuam em GMT (evita aparecer D+1 à noite).
+* Novidade (devs): na montagem do pedido de renovação, filtros/actions `pagbank_recurring_child_order_source_items`, `pagbank_recurring_child_order_product_id`, `pagbank_recurring_child_order_total` e `pagbank_recurring_child_order_built` — permite trocar variação/itens/total na próxima cobrança via snippet (sem pró-rata).
 * Segurança: ações de assinatura na Minha Conta / admin exigem nonce e validação de dono; só gestores da loja podem editar o valor da assinatura. (Reportado por Islan Ferreira — Lanzinx)
 * Correção: com WP Funnels, o desconto do primeiro ciclo de produtos recorrentes deixa de sumir após atualização AJAX do checkout (`update_order_review`).
 
