@@ -202,6 +202,101 @@ class Recurring
     }
 
     /**
+     * Max days a customer may postpone (PB-1126). Filterable.
+     */
+    public static function getMaxPostponeDays(?\stdClass $subscription = null): int
+    {
+        $days = (int) apply_filters('rm_pagbank_recurring_max_postpone_days', 365, $subscription);
+
+        return max(1, min(3650, $days));
+    }
+
+    /**
+     * Allowed Y-m-d range (site timezone) for advance / postpone (PB-1126).
+     *
+     * @return array{min: string, max: string, due_ymd: string, today: string}|null
+     */
+    public function getRescheduleDateBounds(\stdClass $subscription, string $mode): ?array
+    {
+        $tz = wp_timezone();
+        $today = (new DateTime('now', $tz))->format('Y-m-d');
+        $dueGmt = $this->getCycleDueDate($subscription);
+        if (!$dueGmt) {
+            return null;
+        }
+        $dueLocal = clone $dueGmt;
+        $dueLocal->setTimezone($tz);
+        $dueYmd = $dueLocal->format('Y-m-d');
+
+        if ($mode === 'advance') {
+            return [
+                'min'     => $today,
+                'max'     => $dueYmd,
+                'due_ymd' => $dueYmd,
+                'today'   => $today,
+            ];
+        }
+        if ($mode === 'postpone') {
+            $minLocal = clone $dueLocal;
+            $minLocal->modify('+1 day');
+            $maxLocal = clone $dueLocal;
+            $maxLocal->modify('+' . self::getMaxPostponeDays($subscription) . ' days');
+
+            return [
+                'min'     => $minLocal->format('Y-m-d'),
+                'max'     => $maxLocal->format('Y-m-d'),
+                'due_ymd' => $dueYmd,
+                'today'   => $today,
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * Build GMT DateTime from customer-picked Y-m-d, keeping cycle_due_at time-of-day (PB-1126).
+     *
+     * @throws Exception
+     */
+    public function buildRescheduleDateTime(\stdClass $subscription, string $ymd): DateTime
+    {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $ymd)) {
+            throw new Exception('invalid_date');
+        }
+        $tz = wp_timezone();
+        $dueGmt = $this->getCycleDueDate($subscription);
+        if ($dueGmt) {
+            $dueLocal = clone $dueGmt;
+            $dueLocal->setTimezone($tz);
+            $timeLocal = $dueLocal->format('H:i:s');
+        } else {
+            $timeLocal = (new DateTime('now', $tz))->format('H:i:s');
+        }
+
+        $local = DateTime::createFromFormat('Y-m-d H:i:s', $ymd . ' ' . $timeLocal, $tz);
+        if (!$local instanceof DateTime) {
+            throw new Exception('invalid_date');
+        }
+        $gmt = clone $local;
+        $gmt->setTimezone(new DateTimeZone('GMT'));
+
+        return $gmt;
+    }
+
+    /**
+     * Validate Y-m-d against advance/postpone bounds (PB-1126).
+     */
+    public function isRescheduleDateAllowed(\stdClass $subscription, string $mode, string $ymd): bool
+    {
+        $bounds = $this->getRescheduleDateBounds($subscription, $mode);
+        if (!$bounds || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $ymd)) {
+            return false;
+        }
+
+        return $ymd >= $bounds['min'] && $ymd <= $bounds['max'];
+    }
+
+    /**
      * Next bill after a successful recurring charge (PB-1125).
      *
      * - shift (default): from now + cycle.

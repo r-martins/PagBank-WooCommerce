@@ -565,6 +565,8 @@ class Connect
                     ),
                     'customer_can_cancel' => Params::getRecurringConfig('recurring_customer_can_cancel', 'yes'),
                     'customer_can_pause' => Params::getRecurringConfig('recurring_customer_can_pause', 'yes'),
+                    'customer_can_advance' => Params::getRecurringConfig('recurring_customer_can_advance', 'no'),
+                    'customer_can_postpone' => Params::getRecurringConfig('recurring_customer_can_postpone', 'no'),
                     'clear_cart' => Params::getRecurringConfig('recurring_clear_cart', 'no'),
                     'recurring_retry_charge' => Params::getRecurringConfig('recurring_retry_charge', 'yes'),
                     'recurring_retry_attempts' => Params::getRecurringConfig('recurring_retry_attempts', '3'),
@@ -716,11 +718,13 @@ class Connect
         $recurringTable = $wpdb->prefix . 'pagbank_recurring';
         $contentRestrictionTable = $wpdb->prefix . 'pagbank_content_restriction';
         $boxesTable = $wpdb->prefix . 'pagbank_ef_boxes';
+        $recurringLogTable = $wpdb->prefix . 'pagbank_recurring_log';
 
         $recurringOk = self::tableExists($recurringTable);
         $contentOk = self::tableExists($contentRestrictionTable);
         $boxesOk = self::tableExists($boxesTable);
-        if ($recurringOk && $contentOk && $boxesOk) {
+        $logOk = self::tableExists($recurringLogTable);
+        if ($recurringOk && $contentOk && $boxesOk && $logOk) {
             $done = true;
             return;
         }
@@ -794,6 +798,11 @@ class Connect
                 UNIQUE KEY reference (reference)
             ) $charset;";
             self::dbDeltaOrCreate($boxesTable, $boxesSql);
+        }
+
+        // PB-1126: subscription change history (admin).
+        if (!$logOk) {
+            \RM_PagBank\Connect\Recurring\RecurringChangelog::ensureTable();
         }
 
         $done = true;
@@ -1048,6 +1057,14 @@ class Connect
                 delete_option($oldOpt);
             }
             update_option('pagbank_db_version', '5.2.3');
+        }
+
+        // PB-1126: recurring change log table.
+        if (version_compare((string) get_option('pagbank_db_version'), '5.2.4', '<')) {
+            \RM_PagBank\Connect\Recurring\RecurringChangelog::ensureTable();
+            if (self::tableExists($wpdb->prefix . 'pagbank_recurring_log')) {
+                update_option('pagbank_db_version', '5.2.4');
+            }
         }
     }
 

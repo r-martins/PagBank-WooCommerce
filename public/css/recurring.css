@@ -30,3 +30,35 @@
 .woocommerce-info .woocommerce-Button {
     display: none;
 }
+
+/* PB-1126: advance / postpone date panels */
+.rm-pagbank-subscription-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.rm-pagbank-reschedule-panel {
+    margin: 12px 0 16px;
+    padding: 12px 14px;
+    border: 1px solid #ddd;
+    background: #fafafa;
+}
+
+.rm-pagbank-reschedule-panel label {
+    display: block;
+    margin-bottom: 6px;
+}
+
+.rm-pagbank-reschedule-panel input[type="date"] {
+    max-width: 100%;
+}
+
+.subscription-button.advance,
+.subscription-button.postpone {
+    background-color: #2271b1;
+    border-color: #2271b1;
+    color: #fff;
+}
