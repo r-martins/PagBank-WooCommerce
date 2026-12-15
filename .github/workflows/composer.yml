@@ -33,8 +33,14 @@ jobs:
           coverage: none
           tools: composer:v2
 
+      # Version bumps change composer.json "version" and desync content-hash in the lock.
+      # Refresh the hash without upgrading packages, then validate.
+      # --no-check-version: plugin keeps "version" in composer.json on purpose (not Packagist).
+      - name: Sync lock content-hash
+        run: composer update --lock --no-install --no-interaction
+
       - name: Validate composer.json
-        run: composer validate --no-check-publish
+        run: composer validate --no-check-publish --no-check-version
 
       - name: Install require-dev (no scripts noise)
         run: composer install --prefer-dist --no-progress --no-interaction
