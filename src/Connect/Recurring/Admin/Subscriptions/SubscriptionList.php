@@ -47,11 +47,11 @@ class SubscriptionList extends WP_List_Table
         switch ($column_name) {
             case 'created_at':
             case 'updated_at':
-                $date_format = get_option('date_format');
-                $time_format = get_option('time_format');
-                return date_i18n($date_format . ' ' . $time_format, strtotime($item[$column_name]));
+                return Recurring::formatGmt($item[$column_name] ?? null);
             case 'next_bill_at':
-                return in_array($item['status'], ['ACTIVE', 'PENDING', 'SUSPENDED']) ? date_i18n(get_option('date_format'), strtotime($item[$column_name])) : "N/A";
+                return in_array($item['status'], ['ACTIVE', 'PENDING', 'SUSPENDED'], true)
+                    ? Recurring::formatGmtWcDate($item[$column_name] ?? null)
+                    : 'N/A';
             case 'recurring_type':
                 $recHelper = new Recurring();
                 return $recHelper->translateFrequency($item[$column_name]);

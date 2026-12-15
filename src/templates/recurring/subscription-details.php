@@ -103,28 +103,28 @@ if (!empty($paymentInfoDetails['needs_retoken'])) {
             <?php if ( in_array($subscription->status, ['ACTIVE', 'PENDING', 'SUSPENDED']) ): ?>
                 <tr>
                     <th scope="row"><?php _e('Próxima Cobrança', 'pagbank-connect')?></th>
-                    <td><?php echo wc_format_datetime(wc_string_to_datetime($subscription->next_bill_at));?></td>
+                    <td><?php echo esc_html(Recurring::formatGmt($subscription->next_bill_at)); ?></td>
                 </tr>
             <?php endif;?>
 
             <?php if ( in_array($subscription->status, ['CANCELED']) ): ?>
                 <tr>
                     <th scope="row"><?php _e('Cancelada em', 'pagbank-connect')?></th>
-                    <td><?php echo wc_format_datetime(wc_string_to_datetime($subscription->canceled_at));?></td>
+                    <td><?php echo esc_html(Recurring::formatGmt($subscription->canceled_at)); ?></td>
                 </tr>
             <?php endif;?>
 
             <?php if ( in_array($subscription->status, ['PAUSED']) ): ?>
                 <tr>
                     <th scope="row"><?php _e('Pausada em', 'pagbank-connect')?></th>
-                    <td><?php echo wc_format_datetime(wc_string_to_datetime($subscription->paused_at));?></td>
+                    <td><?php echo esc_html(Recurring::formatGmt($subscription->paused_at)); ?></td>
                 </tr>
             <?php endif;?>
 
             <?php if ( in_array($subscription->status, ['SUSPENDED']) ): ?>
                 <tr>
                     <th scope="row"><?php _e('Suspensa em', 'pagbank-connect')?></th>
-                    <td><?php echo wc_format_datetime(wc_string_to_datetime($subscription->suspended_at));?></td>
+                    <td><?php echo esc_html(Recurring::formatGmt($subscription->suspended_at)); ?></td>
                 </tr>
             <?php endif;?>
 
@@ -138,7 +138,7 @@ if (!empty($paymentInfoDetails['needs_retoken'])) {
             <?php if ( $subscription->status == 'PENDING_CANCEL' ): ?>
                 <tr>
                     <th scope="row"><?php _e('Assinatura será cancelada em', 'pagbank-connect')?></th>
-                    <td><?php echo wc_format_datetime(wc_string_to_datetime($subscription->next_bill_at));?></td>
+                    <td><?php echo esc_html(Recurring::formatGmt($subscription->next_bill_at)); ?></td>
                 </tr>
             <?php endif;?>
 

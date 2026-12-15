@@ -52,6 +52,44 @@ class Recurring
     }
 
     /**
+     * Format a GMT MySQL datetime for display in the store timezone (PB-1127).
+     *
+     * Recurring columns are stored/processed in GMT; UI must use the site timezone.
+     * Uses wp_date() so month names follow the store locale.
+     *
+     * @param string|null $gmtMysql MySQL datetime in GMT (also accepts Y/m/d H:i:s).
+     * @param string|null $format   PHP date format; null = WP date_format + time_format.
+     */
+    public static function formatGmt(?string $gmtMysql, ?string $format = null): string
+    {
+        if ($gmtMysql === null || $gmtMysql === '' || $gmtMysql === '0000-00-00 00:00:00') {
+            return '';
+        }
+        $normalized = str_replace('/', '-', trim($gmtMysql));
+        try {
+            $dt = new DateTime($normalized, new DateTimeZone('GMT'));
+            $timestamp = $dt->getTimestamp();
+        } catch (Exception $e) {
+            return '';
+        }
+        if ($format === null) {
+            $format = trim((string) get_option('date_format') . ' ' . (string) get_option('time_format'));
+        }
+
+        return (string) wp_date($format, $timestamp);
+    }
+
+    /**
+     * Format GMT datetime with WooCommerce date format (localized, date only).
+     */
+    public static function formatGmtWcDate(?string $gmtMysql): string
+    {
+        $format = function_exists('wc_date_format') ? wc_date_format() : (string) get_option('date_format');
+
+        return self::formatGmt($gmtMysql, $format);
+    }
+
+    /**
      * Format a GMT MySQL datetime for <input type="datetime-local"> in site timezone (PB-1126).
      */
     public static function formatDateTimeLocalInput(?string $gmtMysql): string
@@ -60,7 +98,7 @@ class Recurring
             return '';
         }
         try {
-            $dt = new DateTime($gmtMysql, new DateTimeZone('GMT'));
+            $dt = new DateTime(str_replace('/', '-', $gmtMysql), new DateTimeZone('GMT'));
             $dt->setTimezone(wp_timezone());
 
             return $dt->format('Y-m-d\TH:i:s');

@@ -62,6 +62,8 @@ Consulte mais sobre elas e compare no [nosso site](https://pbintegracoes.com/tax
 * Pagamentos sem sair da loja com **PIX**, **Cartão de Crédito**, **Boleto** ou **Checkout PB** (redirect/link).
 * 🔄 Pagamento Recorrente com PIX (novidade) ou Cartão de Crédito.
 * Venda clubes e assinaturas com [**pagamento recorrente**](https://ajuda.pbintegracoes.com/hc/pt-br/sections/20410120690829-Recorr%C3%AAncia-e-Clube-de-Assinatura-com-WooCommerce), sem depender de outros plugins 🤯
+* Assinante pode **antecipar ou adiar** a próxima cobrança (opcional nas configurações); admin edita status/datas e vê o **histórico** da assinatura.
+* Calendário de cobrança configurável: manter o dia de vencimento do ciclo ou remarcar a partir do pagamento/retomada.
 * 👙 **OnlyFans** - Restrição de conteúdo só para assinantes. Restrinja o acesso à páginas e categorias somente pra quem é assinante. [Veja como](https://www.magenteiro.com/blog/wp/restricao-conteudo-para-assinantes-wordpress/).
 * Integração com [**Envio Fácil**](https://ajuda.pbintegracoes.com/hc/pt-br/articles/19944920673805-Envio-F%C3%A1cil-com-WooCommerce) (economize até 70% no frete com Correios e Jadlog) sem precisar de contrato
 * Suporte nativo ao [**checkout em Blocos**](https://ajuda.pbintegracoes.com/hc/pt-br/articles/31097182009741-Suporte-ao-Checkout-em-Blocos) do WooCommerce (sem gambiarras com iframes), Checkout Legado, Fluid Checkout e muitos outros.
@@ -227,6 +229,16 @@ A confirmação é exibida ainda na tela de sucesso, e pode opcionalmente dispar
 Sim! Você pode [configurar descontos percentuais ou fixos](https://ajuda.pbintegracoes.com/hc/pt-br/articles/19945430928909-Oferecer-Desconto-Pix-e-Boleto) para PIX e Boleto diretamente nas configurações do plugin.
 
 == Changelog ==
+
+= 5.2.2 =
+* Novidade: o lojista pode permitir que o assinante **antecipe** ou **adie** a próxima cobrança (assinatura ativa), com seletor de data na Minha Conta. Antecipar aceita de hoje até o vencimento; adiar, do dia seguinte até 365 dias. Se a data for hoje/vencida, cartão cobra na hora; PIX envia o e-mail com o link (sem redirecionar para o QR).
+* Melhoria: atalhos rápidos de data ao antecipar/adiar (Hoje, Amanhã, Semana que vem / +7 e +15 dias).
+* Novidade: na edição da assinatura no admin, é possível alterar **status**, **próxima cobrança** e **vencimento do ciclo**, além do valor recorrente.
+* Novidade: **histórico** de alterações críticas da assinatura no admin (quem alterou, de → para): antecipar/adiar, valor, status (pausa, retomada, cancelamento, suspensão etc.).
+* Melhoria: calendário de cobrança da recorrência — opção global para **manter o dia de vencimento do ciclo** após pagamento/retomada, ou **remarcar a partir do pagamento ou retomada**. Retomada de assinatura vencida passa a cobrar o ciclo devido (sem deixar acesso liberado sem pagamento).
+* Correção: datas da assinatura (próxima cobrança, criada em, etc.) passam a ser **exibidas no fuso da loja**; gravação e processamento continuam em GMT (evita aparecer D+1 à noite).
+* Segurança: ações de assinatura na Minha Conta / admin exigem nonce e validação de dono; só gestores da loja podem editar o valor da assinatura. (Reportado por Islan Ferreira — Lanzinx)
+* Correção: com WP Funnels, o desconto do primeiro ciclo de produtos recorrentes deixa de sumir após atualização AJAX do checkout (`update_order_review`).
 
 = 5.2.1 =
 * Correção: no checkout em Blocos com 3DS, se a autenticação falha e o comprador corrige o nome (ou outros dados de cobrança) e tenta de novo, a segunda tentativa passa a enviar os valores atuais do formulário — antes podia reutilizar dados antigos em memória.

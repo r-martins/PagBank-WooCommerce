@@ -68,7 +68,7 @@ do_action( 'woocommerce_email_customer_details', $order, $sent_to_admin, $plain_
             'Sua próxima cobrança acontecerá em %s.',
             'pagbank-connect'
         ),
-        wp_date('d/m/Y', strtotime($subscription->next_bill_at))
+        esc_html(\RM_PagBank\Helpers\Recurring::formatGmt($subscription->next_bill_at, 'd/m/Y'))
     ); ?></p>
 <?php
 /**

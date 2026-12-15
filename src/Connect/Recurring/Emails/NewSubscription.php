@@ -5,6 +5,7 @@
  */
 use RM_PagBank\Connect;
 use RM_PagBank\Connect\Recurring\RecurringEmails;
+use RM_PagBank\Helpers\Recurring as RecurringHelper;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -90,10 +91,10 @@ if ( ! class_exists( 'NewSubscription', false ) ) :
 			}
             
             $this->mergePlaceholders($subscription);
-            $this->placeholders['{next_bill_at}'] = gmdate('d/m/Y', strtotime($subscription->next_bill_at));
+            $this->placeholders['{next_bill_at}'] = RecurringHelper::formatGmt($subscription->next_bill_at, 'd/m/Y');
             $this->placeholders['{canceled_at}'] = '';
             if (isset($subscription->canceled_at)) {
-                $this->placeholders['{canceled_at}'] = gmdate('d/m/Y', strtotime($subscription->canceled_at));
+                $this->placeholders['{canceled_at}'] = RecurringHelper::formatGmt($subscription->canceled_at, 'd/m/Y');
             }
             $this->subscription = $subscription;
 
