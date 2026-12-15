@@ -35,6 +35,29 @@
         });
 
         document.querySelectorAll('.rm-pagbank-reschedule-form').forEach(function (form) {
+            form.querySelectorAll('[data-rm-pagbank-reschedule-date]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var ymd = btn.getAttribute('data-rm-pagbank-reschedule-date');
+                    var input = form.querySelector('input[name="reschedule_date"]');
+                    if (!ymd || !input) {
+                        return;
+                    }
+                    var min = input.getAttribute('min');
+                    var max = input.getAttribute('max');
+                    if ((min && ymd < min) || (max && ymd > max)) {
+                        return;
+                    }
+                    input.value = ymd;
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                    form.querySelectorAll('.rm-pagbank-reschedule-quick-btn').forEach(function (b) {
+                        b.classList.toggle(
+                            'is-selected',
+                            b.getAttribute('data-rm-pagbank-reschedule-date') === ymd
+                        );
+                    });
+                });
+            });
+
             form.addEventListener('submit', function (e) {
                 var input = form.querySelector('input[name="reschedule_date"]');
                 if (!input || !input.value) {
