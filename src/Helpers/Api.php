@@ -682,32 +682,6 @@ class Api
     }
 
     /**
-     * Checks if the credit card payment method is enabled and healthy (3d session is available or not required)
-     * @return bool
-     * @throws Exception
-     */
-    public function isCcEnabledAndHealthy(): bool
-    {
-        $isCcEnabled = $this->getPaymentGateway()->get_option('cc_enabled') === 'yes';
-        if (!$isCcEnabled) {
-            return false;
-        }
-
-        // Vindi: no PagBank 3DS session; availability is Connect Key + optional credit_card_3ds capability.
-        if ($this->partner()->isVindi()) {
-            return true;
-        }
-
-        $is3dEnabled = $this->getPaymentGateway()->get_option('cc_3ds') === 'yes';
-        $threeDSession = $this->get3DSession();
-        $canContinueWithNo3d = $this->getPaymentGateway()->get_option('cc_3ds_allow_continue') === 'yes';
-
-        // PagBank: credit card enabled and 3d disabled, or 3d enabled with session / allow continue.
-        return !$is3dEnabled || ($is3dEnabled && ($threeDSession || $canContinueWithNo3d));
-    }
-
-
-    /**
      * @return bool
 	 * @noinspection PhpUnused
 	 */

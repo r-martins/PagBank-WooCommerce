@@ -1194,19 +1194,24 @@ jQuery(document).ready(function ($) {
                 return false;
             }
 
-            // Vindi MPI minimum_amount is in reais (600 = R$ 600). Skip enroll to avoid a
-            // throwaway payment_profile when the charge will proceed without 3DS anyway.
-            // PB-1099
-            const VINDI_3DS_MINIMUM_CENTS = 60000;
+            // Vindi MPI floor (centavos). Cached option / default R$ 600 — PB-1119 / PB-1099.
+            const VINDI_3DS_MINIMUM_CENTS = (
+                typeof pagseguro_vindi_3ds_minimum_cents !== 'undefined'
+                && Number(pagseguro_vindi_3ds_minimum_cents) > 0
+            ) ? Number(pagseguro_vindi_3ds_minimum_cents) : 60000;
             if (cartTotal < VINDI_3DS_MINIMUM_CENTS) {
+                const minLabel = (VINDI_3DS_MINIMUM_CENTS / 100).toLocaleString('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL',
+                });
                 if (!allowContinueWithout3ds && !isChangeCardPage) {
                     alert(
-                        'Este pedido está abaixo do valor mínimo para 3D Secure (R$ 600,00). '
+                        'Este pedido está abaixo do valor mínimo para 3D Secure (' + minLabel + '). '
                         + 'Use outro método de pagamento ou aumente o valor do carrinho.'
                     );
                     return false;
                 }
-                console.debug('PagBank Vindi 3DS: skip enroll (below R$ 600)', cartTotal);
+                console.debug('PagBank Vindi 3DS: skip enroll (below ' + minLabel + ')', cartTotal);
                 resumeWooCheckoutSubmit();
                 return false;
             }

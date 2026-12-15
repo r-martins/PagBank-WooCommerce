@@ -107,6 +107,23 @@ return array(
         'description' => '',
         'default'     => 'yes'
     ],
+    // PB-1126: customer may move next charge earlier / later (ACTIVE only).
+    [
+        'id'          => 'woocommerce_rm-pagbank-recurring_customer_can_advance',
+        'title'       => __( 'Permitir que o cliente antecipe a próxima cobrança?', 'pagbank-connect'),
+        'label'       => __( 'Permitir', 'pagbank-connect' ),
+        'type'        => 'checkbox',
+        'description' => __( 'Na conta do cliente (assinatura ativa), permite escolher uma data entre hoje e o vencimento atual. Se escolher hoje, a cobrança pode ser processada na hora.', 'pagbank-connect' ),
+        'default'     => 'no'
+    ],
+    [
+        'id'          => 'woocommerce_rm-pagbank-recurring_customer_can_postpone',
+        'title'       => __( 'Permitir que o cliente adie a próxima cobrança?', 'pagbank-connect'),
+        'label'       => __( 'Permitir', 'pagbank-connect' ),
+        'type'        => 'checkbox',
+        'description' => __( 'Na conta do cliente (assinatura ativa), permite adiar o vencimento em até 365 dias (filtrável).', 'pagbank-connect' ),
+        'default'     => 'no'
+    ],
     [
         'id'          => 'woocommerce_rm-pagbank-recurring_clear_cart',
         'title'       => __( 'Ao adicionar um produto recorrente', 'pagbank-connect'),
@@ -144,6 +161,23 @@ return array(
                 'pagbank-connect'
             )),
 	],
+    // PB-1125: global calendar policy (retry recovery, unpause, successful renewals).
+    [
+        'id'          => 'woocommerce_rm-pagbank-recurring_billing_calendar',
+        'title'       => __( 'Calendário da próxima cobrança', 'pagbank-connect' ),
+        'type'        => 'select',
+        'default'     => 'shift',
+        'options'     => [
+            'shift'       => __( 'A partir do pagamento ou da retomada (padrão)', 'pagbank-connect' ),
+            'keep_anchor' => __( 'Manter a data original do ciclo (ex.: sempre dia 10)', 'pagbank-connect' ),
+        ],
+        'desc_tip'    => esc_html(
+            __(
+                'Define só a data da *próxima* cobrança após um pagamento com sucesso (retry ou cobrança ao despausar). Assinatura vencida ao despausar é sempre cobrada na hora — não fica ACTIVE sem pagar. “A partir do pagamento ou da retomada” conta o próximo ciclo desde esse sucesso. “Manter a data original” preserva o dia do calendário (ex.: sempre dia 10). Tentativas de retry não alteram a data oficial do ciclo.',
+                'pagbank-connect'
+            )
+        ),
+    ],
     [
         'type' => 'sectionend',
         'id' => 'rm-pagbank-recurring-settings'

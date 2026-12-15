@@ -119,6 +119,8 @@ final class CreditCard extends AbstractPaymentMethodType
             $data['vindiMpiOrigin'] = $api->getIsSandbox()
                 ? 'https://sandbox-mpi.vindi.com.br'
                 : 'https://mpi.vindi.com.br';
+            // PB-1119: cached MPI floor for pre-enroll skip (default R$ 600 until learned).
+            $data['vindi3dsMinimumCents'] = \RM_PagBank\Connect\Payments\VindiThreeDsMinimum::getCents();
             try {
                 $tok = $api->get('tokenize/config', [], 30);
                 $data['vindiPublicKey'] = (string) ($tok['public_api_key'] ?? '');

@@ -552,13 +552,10 @@ class Connect
                     '3d_secure' => Params::getCcConfig('cc_3ds', 'yes'),
                     '3d_secure_allow_continue' => Params::getCcConfig('cc_3ds_allow_continue', 'no'),
                     '3d_secure_retry' => Params::getCcConfig('cc_3ds_retry', 'yes'),
-                    'cc_healthy' => (static function () use ($api) {
-                        try {
-                            return $api->isCcEnabledAndHealthy();
-                        } catch (Exception $e) {
-                            return false;
-                        }
-                    })(),
+                    // PB-1119: cached Vindi MPI floor in reais (hidden option; default 600 until learned).
+                    'vindi_3ds_minimum_amount' => $isVindi
+                        ? \RM_PagBank\Connect\Payments\VindiThreeDsMinimum::getReais()
+                        : null,
                 ],
                 'recurring' => [
                     'enabled' => Params::getRecurringConfig('recurring_enabled', 'no'),
@@ -568,9 +565,12 @@ class Connect
                     ),
                     'customer_can_cancel' => Params::getRecurringConfig('recurring_customer_can_cancel', 'yes'),
                     'customer_can_pause' => Params::getRecurringConfig('recurring_customer_can_pause', 'yes'),
+                    'customer_can_advance' => Params::getRecurringConfig('recurring_customer_can_advance', 'no'),
+                    'customer_can_postpone' => Params::getRecurringConfig('recurring_customer_can_postpone', 'no'),
                     'clear_cart' => Params::getRecurringConfig('recurring_clear_cart', 'no'),
                     'recurring_retry_charge' => Params::getRecurringConfig('recurring_retry_charge', 'yes'),
                     'recurring_retry_attempts' => Params::getRecurringConfig('recurring_retry_attempts', '3'),
+                    'billing_calendar' => \RM_PagBank\Helpers\Recurring::getBillingCalendarMode(),
                     'needs_retoken' => get_option('rm_pagbank_recurring_needs_retoken', 'no'),
                 ],
                 'redirect' => [
@@ -718,11 +718,13 @@ class Connect
         $recurringTable = $wpdb->prefix . 'pagbank_recurring';
         $contentRestrictionTable = $wpdb->prefix . 'pagbank_content_restriction';
         $boxesTable = $wpdb->prefix . 'pagbank_ef_boxes';
+        $recurringLogTable = $wpdb->prefix . 'pagbank_recurring_log';
 
         $recurringOk = self::tableExists($recurringTable);
         $contentOk = self::tableExists($contentRestrictionTable);
         $boxesOk = self::tableExists($boxesTable);
-        if ($recurringOk && $contentOk && $boxesOk) {
+        $logOk = self::tableExists($recurringLogTable);
+        if ($recurringOk && $contentOk && $boxesOk && $logOk) {
             $done = true;
             return;
         }
@@ -753,6 +755,7 @@ class Connect
                 canceled_reason text NULL,
                 suspended_reason text NULL,
                 next_bill_at datetime NOT NULL,
+                cycle_due_at datetime NULL,
                 payment_info text NULL,
                 pix_link_hash varchar(64) NULL,
                 pix_link_expires_at datetime NULL,
@@ -795,6 +798,11 @@ class Connect
                 UNIQUE KEY reference (reference)
             ) $charset;";
             self::dbDeltaOrCreate($boxesTable, $boxesSql);
+        }
+
+        // PB-1126: subscription change history (admin).
+        if (!$logOk) {
+            \RM_PagBank\Connect\Recurring\RecurringChangelog::ensureTable();
         }
 
         $done = true;
@@ -1019,6 +1027,43 @@ class Connect
                     }
                 }
                 update_option('pagbank_db_version', '5.2.0');
+            }
+        }
+
+        // PB-1125: cycle_due_at = business due date (retry cron only moves next_bill_at).
+        if (version_compare((string) get_option('pagbank_db_version'), '5.2.2', '<')) {
+            if (self::tableExists($recurringTable)) {
+                if ($wpdb->get_var("SHOW COLUMNS FROM $recurringTable LIKE 'cycle_due_at'") !== 'cycle_due_at') {
+                    $wpdb->query("ALTER TABLE $recurringTable ADD COLUMN cycle_due_at datetime NULL");
+                }
+                // Best-effort backfill: existing rows use current next_bill_at as due reference.
+                $wpdb->query(
+                    "UPDATE $recurringTable SET cycle_due_at = next_bill_at
+                     WHERE cycle_due_at IS NULL OR cycle_due_at = '0000-00-00 00:00:00'"
+                );
+                update_option('pagbank_db_version', '5.2.2');
+            }
+        }
+
+        // PB-1125: rename billing calendar option (recovery → global calendar).
+        if (version_compare((string) get_option('pagbank_db_version'), '5.2.3', '<')) {
+            $oldOpt = 'woocommerce_rm-pagbank-recurring_billing_date_on_recovery';
+            $newOpt = 'woocommerce_rm-pagbank-recurring_billing_calendar';
+            $oldVal = get_option($oldOpt, false);
+            if ($oldVal !== false && get_option($newOpt, false) === false) {
+                update_option($newOpt, $oldVal);
+            }
+            if ($oldVal !== false) {
+                delete_option($oldOpt);
+            }
+            update_option('pagbank_db_version', '5.2.3');
+        }
+
+        // PB-1126: recurring change log table.
+        if (version_compare((string) get_option('pagbank_db_version'), '5.2.4', '<')) {
+            \RM_PagBank\Connect\Recurring\RecurringChangelog::ensureTable();
+            if (self::tableExists($wpdb->prefix . 'pagbank_recurring_log')) {
+                update_option('pagbank_db_version', '5.2.4');
             }
         }
     }

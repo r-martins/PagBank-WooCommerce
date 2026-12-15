@@ -15,6 +15,15 @@ Conheça a Nova Geração das nossas integrações com **Vindi e PagBank** (v. 5
 
 Veja mais detalhes no nosso **[site oficial](https://pbintegracoes.com/woocommerce/?utm_source=github-woo)**.
 
+### Novidades recentes (v. 5.3.0)
+* Assinante pode **antecipar ou adiar** a próxima cobrança (opcional); admin edita status/datas e vê o **histórico** da assinatura; atalhos rápidos de data.
+* Calendário de cobrança: manter o dia de vencimento do ciclo ou remarcar a partir do pagamento/retomada; retomada vencida cobra o ciclo devido.
+* Datas da assinatura exibidas no **fuso da loja** (gravação/processamento em GMT).
+* Ações de assinatura com nonce e validação de dono; só gestores editam o valor. (Reportado por Islan Ferreira — Lanzinx)
+* Correção do desconto do primeiro ciclo com WP Funnels após AJAX do checkout.
+
+Detalhes: seção *Changelog* em [`readme.txt`](readme.txt).
+
 **Aceite Pix, Cartão de Crédito, Boleto e Pagamentos Recorrentes** de forma transparente e economize nas taxas oficiais dos principais parceiros.
 
 **Integrado com EnvioFácil (economize até 70% no frete)¹**

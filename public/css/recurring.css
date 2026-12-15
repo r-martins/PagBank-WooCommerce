@@ -30,3 +30,82 @@
 .woocommerce-info .woocommerce-Button {
     display: none;
 }
+
+/* PB-1126: advance / postpone date panels */
+.rm-pagbank-subscription-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.rm-pagbank-reschedule-panel {
+    margin: 12px 0 16px;
+    padding: 12px 14px;
+    border: 1px solid #ddd;
+    background: #fafafa;
+}
+
+.rm-pagbank-reschedule-panel label {
+    display: block;
+    margin-bottom: 6px;
+}
+
+.rm-pagbank-reschedule-panel input[type="date"] {
+    max-width: 100%;
+}
+
+.rm-pagbank-reschedule-quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 4px 0 8px;
+}
+
+/* Beat theme/Woo .button rules — compact chip, not a primary CTA. */
+.woocommerce .rm-pagbank-reschedule-panel .rm-pagbank-reschedule-quick-btn,
+.rm-pagbank-reschedule-panel .rm-pagbank-reschedule-quick-btn {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    display: inline-block !important;
+    width: auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 1px 6px !important;
+    font-size: 10px !important;
+    font-weight: 400 !important;
+    line-height: 1.25 !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    text-decoration: none !important;
+    border: 1px solid #c3c4c7 !important;
+    border-radius: 2px !important;
+    background: #fff !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    color: #50575e !important;
+    cursor: pointer !important;
+}
+
+.woocommerce .rm-pagbank-reschedule-panel .rm-pagbank-reschedule-quick-btn:hover,
+.rm-pagbank-reschedule-panel .rm-pagbank-reschedule-quick-btn:hover {
+    border-color: #8c8f94 !important;
+    background: #f6f7f7 !important;
+    color: #1d2327 !important;
+}
+
+.woocommerce .rm-pagbank-reschedule-panel .rm-pagbank-reschedule-quick-btn.is-selected,
+.rm-pagbank-reschedule-panel .rm-pagbank-reschedule-quick-btn.is-selected {
+    border-color: #2271b1 !important;
+    background: #f0f6fc !important;
+    color: #135e96 !important;
+}
+
+.subscription-button.advance,
+.subscription-button.postpone {
+    background-color: #2271b1;
+    border-color: #2271b1;
+    color: #fff;
+}

@@ -40,7 +40,7 @@ do_action( 'woocommerce_email_header', $email_heading, $email ); ?>
                 'pagbank-connect'
             ),
             $subscription->id,
-            wp_date('d/m/Y', strtotime($subscription->next_bill_at))
+            esc_html(\RM_PagBank\Helpers\Recurring::formatGmt($subscription->next_bill_at, 'd/m/Y'))
         ); ?></p>
 <?php
 

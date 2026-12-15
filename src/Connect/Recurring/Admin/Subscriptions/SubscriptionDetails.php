@@ -150,12 +150,18 @@ class SubscriptionDetails extends WP_List_Table
         }
 
         $this->items[] = ['name' => 'Tipo Recorrente', 'value' => $type];
-        $date_format = get_option('date_format');
-        $time_format = get_option('time_format');
-        $this->items[] = ['name' => 'Criado em', 'value' => date_i18n($date_format . ' ' . $time_format, strtotime($this->subscription->created_at))];
-        $this->items[] = ['name' => 'Atualizado em', 'value' => date_i18n($date_format . ' ' . $time_format, strtotime($this->subscription->updated_at))];
+        $this->items[] = ['name' => 'Criado em', 'value' => Recurring::formatGmt($this->subscription->created_at)];
+        $this->items[] = ['name' => 'Atualizado em', 'value' => Recurring::formatGmt($this->subscription->updated_at)];
         if ( in_array($this->subscription->status, ['ACTIVE', 'PENDING', 'SUSPENDED']) ):
-            $this->items[] = ['name' => 'Próxima Cobrança', 'value' => date_i18n($date_format . ' ' . $time_format, strtotime($this->subscription->next_bill_at))];
+            $this->items[] = ['name' => 'Próxima Cobrança', 'value' => Recurring::formatGmt($this->subscription->next_bill_at)];
+            // PB-1125: official cycle due (unchanged by retry scheduling).
+            $cycleDue = $this->subscription->cycle_due_at ?? null;
+            if ($cycleDue && $cycleDue !== '0000-00-00 00:00:00') {
+                $this->items[] = [
+                    'name'  => __('Vencimento do ciclo', 'pagbank-connect'),
+                    'value' => Recurring::formatGmt($cycleDue),
+                ];
+            }
         endif;
     }
 }

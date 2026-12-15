@@ -76,7 +76,7 @@ do_action( 'woocommerce_email_header', $email_heading, $email ); ?>
                 'Uma nova tentativa de cobrança será feita no dia %s.',
                 'pagbank-connect'
             ),
-            mysql2date('d/m/Y', $subscription->next_bill_at));
+            esc_html(\RM_PagBank\Helpers\Recurring::formatGmt($subscription->next_bill_at, 'd/m/Y')));
     ?></p>
     <p>
         <?php echo __('Recomendamos que atualize o cartão utilizado no pagamento da assinatura.','pagbank-connect'); ?>

@@ -1040,9 +1040,12 @@ class CreditCard extends WC_Payment_Gateway_CC
                     $mpiOrigin = $api->getIsSandbox()
                         ? 'https://sandbox-mpi.vindi.com.br'
                         : 'https://mpi.vindi.com.br';
+                    // PB-1119: cached MPI floor for classic checkout pre-enroll skip.
+                    $minCents = (int) \RM_PagBank\Connect\Payments\VindiThreeDsMinimum::getCents();
                     wp_add_inline_script(
                         'pagseguro-connect-creditcard',
-                        'var pagseguro_vindi_mpi_origin = \'' . esc_js($mpiOrigin) . '\';',
+                        'var pagseguro_vindi_mpi_origin = \'' . esc_js($mpiOrigin) . '\';'
+                        . ' var pagseguro_vindi_3ds_minimum_cents = ' . $minCents . ';',
                         'before'
                     );
                 }

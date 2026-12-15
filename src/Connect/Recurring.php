@@ -3,8 +3,11 @@ namespace RM_PagBank\Connect;
 
 use Automattic\WooCommerce\Internal\DependencyManagement\ContainerException;
 use Exception;
+use DateTime;
+use DateTimeZone;
 use RM_PagBank\Connect;
 use RM_PagBank\Connect\Payments\CreditCardToken;
+use RM_PagBank\Connect\Recurring\RecurringChangelog;
 use RM_PagBank\Helpers\Api;
 use RM_PagBank\Helpers\Functions;
 use RM_PagBank\Helpers\Params;
@@ -95,10 +98,13 @@ class Recurring
         add_filter('the_title', [$this, 'recurring_endpoint_title'], 10, 2 );
         add_filter('rm_pagbank_account_recurring_actions', [$this, 'filterAllowedActions'], 10, 2);
         add_filter('woocommerce_my_account_my_orders_actions', [$this, 'filterRecurringOrderActions'], 10, 2);
+        add_action('wp_enqueue_scripts', [$this, 'enqueueRescheduleAssets']);
         //endregion
         
         add_action('woocommerce_cart_calculate_fees', [$this, 'addInitialFeeToCart'], 10, 1);
-        add_action('woocommerce_before_calculate_totals', [$this, 'handleRecurringProductPrice'], 10, 1);
+        // After WP Funnels custom_price_to_cart_item (9999): on AJAX update_order_review it
+        // restores cart item custom_price (base) and wiped our first-cycle discount.
+        add_action('woocommerce_before_calculate_totals', [$this, 'handleRecurringProductPrice'], 10000, 1);
         add_filter('woocommerce_cart_needs_payment', [$this, 'enablePaymentInTrialOrder'], 10, 2);
         add_action('template_redirect', [$this, 'handleRestrictedAccess']);
         add_action('pagbank_recurring_cancellation_processed', [$this, 'updateUserRestrictedAccessForSubscription'], 10, 1);
@@ -175,38 +181,75 @@ class Recurring
         }
     }
 
+    /** @var bool Recursion guard for calculate_totals (avoids did_action>=2 skipping AJAX refreshes). */
+    private static $applyingRecurringCartPrice = false;
+
     function handleRecurringProductPrice($cart)
     {
         if ( is_admin() && ! defined( 'DOING_AJAX' ) ) {
             return;
         }
 
-        if ( did_action( 'woocommerce_before_calculate_totals' ) >= 2 ) {
+        if (self::$applyingRecurringCartPrice) {
             return;
         }
 
-        $recurringHelper = new RecurringHelper();
-        foreach ( $cart->get_cart() as $cart_item_key => $cart_item ) {
-            $product = $cart_item['data'];
+        self::$applyingRecurringCartPrice = true;
+        try {
+            $recurringHelper = new RecurringHelper();
+            foreach ( $cart->get_cart() as $cart_item_key => $cart_item ) {
+                $product = $cart_item['data'];
 
-            if (!$recurringHelper->isProductRecurring($product)) {
-                continue;
-            }
+                if (!$recurringHelper->isProductRecurring($product)) {
+                    continue;
+                }
 
-            if ($recurringHelper->getRecurringMeta($product, '_recurring_trial_length')) {
-                $trial_price = 0;
-                $product->set_price( $trial_price );
-                continue;
-            }
+                if ($recurringHelper->getRecurringMeta($product, '_recurring_trial_length')) {
+                    $product->set_price(0);
+                    continue;
+                }
 
-            if ($recurringHelper->hasDiscount($product)) {
-                $discount = $recurringHelper->getRecurringMeta($product, '_recurring_discount_amount');
-                $price = $product->get_price();
-                $product->set_price( $price - $discount );
+                if (!$recurringHelper->hasDiscount($product)) {
+                    continue;
+                }
+
+                // Use a stable base — never get_price() after set_price (re-entrant calculate_totals
+                // would subtract the discount twice → R$0). WP Funnels stores the funnel base in
+                // cart_item['custom_price']; otherwise use catalog sale/regular.
+                $base = $this->recurringCartItemBasePrice($cart_item, $product);
+                $discount = (float) $recurringHelper->getRecurringMeta($product, '_recurring_discount_amount');
+                $product->set_price(max(0, $base - $discount));
             }
+        } finally {
+            self::$applyingRecurringCartPrice = false;
         }
     }
-    
+
+    /**
+     * Catalog / funnel base price for a cart line (before PagBank first-cycle discount).
+     *
+     * @param array       $cart_item
+     * @param \WC_Product $product
+     */
+    private function recurringCartItemBasePrice(array $cart_item, $product): float
+    {
+        if (isset($cart_item['custom_price']) && is_numeric($cart_item['custom_price'])) {
+            return (float) $cart_item['custom_price'];
+        }
+
+        $sale = $product->get_sale_price('edit');
+        if ($sale !== '' && $sale !== null && is_numeric($sale)) {
+            return (float) $sale;
+        }
+
+        $regular = $product->get_regular_price('edit');
+        if ($regular !== '' && $regular !== null && is_numeric($regular)) {
+            return (float) $regular;
+        }
+
+        return (float) $product->get_price('edit');
+    }
+
     public function addProductRecurringTab($productTabs)
     {
         $productTabs['recurring_pagbank'] = [
@@ -545,6 +588,7 @@ class Recurring
         $paymentInfo = $this->getPaymentInfo($order);
         $statusFromOrder = $recHelper->getStatusFromOrder($order);
 
+        $nextBillStr = $nextBill->format('Y-m-d H:i:s');
         $success = $this->insertOrUpdateSubscription([
             'initial_order_id'          => $order->get_id(),
             'recurring_amount'          => $recurringAmount,
@@ -558,7 +602,9 @@ class Recurring
             'recurring_cycle'           => $cycle,
             'created_at'                => gmdate('Y-m-d H:i:s'),
             'updated_at'                => gmdate('Y-m-d H:i:s'),
-            'next_bill_at'              => $nextBill->format('Y-m-d H:i:s'),
+            'next_bill_at'              => $nextBillStr,
+            // PB-1125: business due date (not moved by retry cron).
+            'cycle_due_at'              => $nextBillStr,
             'payment_info'              => json_encode($paymentInfo),
         ]);
         
@@ -577,7 +623,8 @@ class Recurring
     private function insertOrUpdateSubscription(array $data): bool
     {
         global $wpdb;
-        $format = ['%d', '%f', '%f', '%d', '%f', '%d', '%d', '%s', '%s', '%d', '%s', '%s', '%s', '%s'];
+        // Formats follow insertOrUpdateSubscription field order (incl. cycle_due_at — PB-1125).
+        $format = ['%d', '%f', '%f', '%d', '%f', '%d', '%d', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s'];
         $table = $wpdb->prefix . 'pagbank_recurring';
 
         $existingSubscription = $wpdb->get_row($wpdb->prepare(
@@ -1112,6 +1159,8 @@ class Recurring
             unset($actions['unpause']);
             unset($actions['activate']);
             unset($actions['edit']);
+            unset($actions['advance']);
+            unset($actions['postpone']);
 
             return $actions;
         }
@@ -1154,12 +1203,25 @@ class Recurring
                 break;
         }
 
+        // PB-1126: advance/postpone only for ACTIVE customer UI (not admin actions bar).
+        if ($subscription->status !== 'ACTIVE' || is_admin()) {
+            unset($actions['advance'], $actions['postpone']);
+        }
+
         if (!is_admin() && Params::getRecurringConfig('recurring_customer_can_cancel') === 'no') {
             unset($actions['cancel']);
         }
 
         if (!is_admin() && Params::getRecurringConfig('recurring_customer_can_pause') === 'no') {
             unset($actions['pause']);
+        }
+
+        if (!is_admin() && Params::getRecurringConfig('recurring_customer_can_advance', 'no') !== 'yes') {
+            unset($actions['advance']);
+        }
+
+        if (!is_admin() && Params::getRecurringConfig('recurring_customer_can_postpone', 'no') !== 'yes') {
+            unset($actions['postpone']);
         }
         
         if (!is_admin()) {
@@ -1171,6 +1233,45 @@ class Recurring
         }
         
         return $actions;
+    }
+
+    /**
+     * Assets for advance/postpone date UI on my-account subscription view (PB-1126).
+     */
+    public function enqueueRescheduleAssets(): void
+    {
+        if (!function_exists('is_account_page') || !is_account_page()) {
+            return;
+        }
+        global $wp;
+        if (empty($wp->query_vars['rm-pagbank-subscriptions-view'])) {
+            return;
+        }
+
+        $canAdvance = Params::getRecurringConfig('recurring_customer_can_advance', 'no') === 'yes';
+        $canPostpone = Params::getRecurringConfig('recurring_customer_can_postpone', 'no') === 'yes';
+        if (!$canAdvance && !$canPostpone) {
+            return;
+        }
+
+        $cssPath = WC_PAGSEGURO_CONNECT_BASE_DIR . '/public/css/recurring.css';
+        $jsPath = WC_PAGSEGURO_CONNECT_BASE_DIR . '/public/js/recurring-reschedule.js';
+        $cssVer = file_exists($cssPath) ? (string) filemtime($cssPath) : (defined('WC_PAGSEGURO_CONNECT_VERSION') ? WC_PAGSEGURO_CONNECT_VERSION : null);
+        $jsVer = file_exists($jsPath) ? (string) filemtime($jsPath) : (defined('WC_PAGSEGURO_CONNECT_VERSION') ? WC_PAGSEGURO_CONNECT_VERSION : null);
+
+        wp_enqueue_style(
+            'rm-pagbank-recurring',
+            plugins_url('public/css/recurring.css', WC_PAGSEGURO_CONNECT_PLUGIN_FILE),
+            [],
+            $cssVer
+        );
+        wp_enqueue_script(
+            'rm-pagbank-recurring-reschedule',
+            plugins_url('public/js/recurring-reschedule.js', WC_PAGSEGURO_CONNECT_PLUGIN_FILE),
+            [],
+            $jsVer,
+            true
+        );
     }
 
     /**
@@ -1197,41 +1298,102 @@ class Recurring
      */
     public function addManageSubscriptionEditAction(): void
     {
-        $subscriptionId = filter_input(INPUT_GET, 'id', FILTER_SANITIZE_NUMBER_INT);
-        $action = htmlspecialchars($_GET['action'], ENT_QUOTES, 'UTF-8');
-        
+        // Prefer $_GET (WP style) so values are consistent in CLI/tests and real requests.
+        $subscriptionId = isset($_GET['id']) ? absint(wp_unslash($_GET['id'])) : 0;
+        $action = isset($_GET['action']) ? sanitize_key(wp_unslash((string) $_GET['action'])) : '';
+
         $referrer = wp_get_referer() ? wp_get_referer() : home_url();
-        if (empty($subscriptionId) || empty($action)) {
+        if ($subscriptionId <= 0 || $action === '') {
             \wc_add_notice(__('Ação inválida. Verifique se o identificador da assinatura é válido.', 'pagbank-connect'), 'error');
             wp_safe_redirect($referrer);
             return;
         }
 
         $subscription = $this->getSubscription($subscriptionId);
-        if ( ! $subscription->id ) {
+        if (!$subscription || empty($subscription->id)) {
             \wc_add_notice(__('Assinatura não encontrada.', 'pagbank-connect'), 'error');
             wp_safe_redirect($referrer);
             return;
         }
         $order = wc_get_order($subscription->initial_order_id);
-        if ( ! is_admin()) {
-            if ( ! is_user_logged_in() ) {
-                wp_die(
-                    esc_html( __('Você precisa estar logado para acessar esta página.', 'pagbank-connect') ),
-                    esc_html( __('Acesso Negado', 'pagbank-connect', ['response' => 403]) )
-                );
-            }
+        if (!$order) {
+            \wc_add_notice(__('Pedido inicial da assinatura não encontrado.', 'pagbank-connect'), 'error');
+            wp_safe_redirect($referrer);
+            return;
         }
-        
-        // if not an admin, check if the user is the owner of the subscription
-        if ( ! current_user_can('manage_options') && $order->get_customer_id() != get_current_user_id()) {
+
+        if (!is_user_logged_in()) {
             wp_die(
-                esc_html( __('Você não tem permissão para acessar esta página.', 'pagbank-connect') ),
-                esc_html( __('Acesso Negado', 'pagbank-connect', ['response' => 403]) )
+                esc_html(__('Você precisa estar logado para acessar esta página.', 'pagbank-connect')),
+                esc_html(__('Acesso Negado', 'pagbank-connect')),
+                ['response' => 403]
             );
         }
 
-        if ( ! method_exists($this, $action . 'SubscriptionAction')) {
+        $isStoreManager = $this->userCanManageSubscriptions();
+        // Owner may manage own subscription; store managers may manage any.
+        if (!$isStoreManager && (int) $order->get_customer_id() !== (int) get_current_user_id()) {
+            wp_die(
+                esc_html(__('Você não tem permissão para acessar esta página.', 'pagbank-connect')),
+                esc_html(__('Acesso Negado', 'pagbank-connect')),
+                ['response' => 403]
+            );
+        }
+
+        // PB-1124: CSRF — every action requires a valid nonce bound to action + subscription id.
+        $nonce = isset($_REQUEST['_wpnonce'])
+            ? sanitize_text_field(wp_unslash((string) $_REQUEST['_wpnonce']))
+            : '';
+        if (!wp_verify_nonce($nonce, RecurringHelper::subscriptionActionNonceName($action, $subscriptionId))) {
+            wp_die(
+                esc_html(__('Falha de segurança (nonce). Recarregue a página e tente novamente.', 'pagbank-connect')),
+                esc_html(__('Acesso Negado', 'pagbank-connect')),
+                ['response' => 403]
+            );
+        }
+
+        // PB-1124: edit (recurring_amount) is admin/store-manager only — never the customer owner.
+        if ($action === 'edit' && !$isStoreManager) {
+            wp_die(
+                esc_html(__('Você não tem permissão para editar o valor desta assinatura.', 'pagbank-connect')),
+                esc_html(__('Acesso Negado', 'pagbank-connect')),
+                ['response' => 403]
+            );
+        }
+
+        // PB-1124: enforce merchant settings on the server (UI already hides the buttons).
+        if (!$isStoreManager) {
+            if ($action === 'cancel' && Params::getRecurringConfig('recurring_customer_can_cancel', 'yes') === 'no') {
+                wp_die(
+                    esc_html(__('O cancelamento de assinaturas pelo cliente está desabilitado.', 'pagbank-connect')),
+                    esc_html(__('Acesso Negado', 'pagbank-connect')),
+                    ['response' => 403]
+                );
+            }
+            if ($action === 'pause' && Params::getRecurringConfig('recurring_customer_can_pause', 'yes') === 'no') {
+                wp_die(
+                    esc_html(__('A pausa de assinaturas pelo cliente está desabilitada.', 'pagbank-connect')),
+                    esc_html(__('Acesso Negado', 'pagbank-connect')),
+                    ['response' => 403]
+                );
+            }
+            if ($action === 'advance' && Params::getRecurringConfig('recurring_customer_can_advance', 'no') !== 'yes') {
+                wp_die(
+                    esc_html(__('A antecipação de cobrança pelo cliente está desabilitada.', 'pagbank-connect')),
+                    esc_html(__('Acesso Negado', 'pagbank-connect')),
+                    ['response' => 403]
+                );
+            }
+            if ($action === 'postpone' && Params::getRecurringConfig('recurring_customer_can_postpone', 'no') !== 'yes') {
+                wp_die(
+                    esc_html(__('O adiamento de cobrança pelo cliente está desabilitado.', 'pagbank-connect')),
+                    esc_html(__('Acesso Negado', 'pagbank-connect')),
+                    ['response' => 403]
+                );
+            }
+        }
+
+        if (!method_exists($this, $action . 'SubscriptionAction')) {
             \wc_add_notice(__('Ação não implementada.', 'pagbank-connect'), 'error');
             wp_safe_redirect($referrer);
             return;
@@ -1239,7 +1401,14 @@ class Recurring
 
         $this->{$action . 'SubscriptionAction'}($subscription);
         wp_safe_redirect($referrer);
+    }
 
+    /**
+     * Store manager / admin capability for recurring management (PB-1124).
+     */
+    private function userCanManageSubscriptions(): bool
+    {
+        return current_user_can('manage_woocommerce') || current_user_can('manage_options');
     }
 
     /**
@@ -1288,6 +1457,16 @@ class Recurring
         );
 
         if ($update) {
+            RecurringChangelog::log(
+                (int) $subscription->id,
+                'status_change',
+                'status',
+                $subscription->status,
+                'SUSPENDED',
+                ['reason' => $reason],
+                'system',
+                0
+            );
             do_action('pagbank_recurring_subscription_status_changed', $subscription, 'SUSPENDED');
         }
 
@@ -1429,8 +1608,9 @@ class Recurring
     {
         global $wpdb;
         $initialOrder = wc_get_order($subscription->initial_order_id);
-        $nextBill = wp_date('U', strtotime($subscription->next_bill_at));
-        $newStatus = ($nextBill < time()) ? 'CANCELED' : 'PENDING_CANCEL';
+        $dueGmt = (new RecurringHelper())->getCycleDueDate($subscription);
+        $nextBillTs = $dueGmt ? $dueGmt->getTimestamp() : 0;
+        $newStatus = ($nextBillTs <= time()) ? 'CANCELED' : 'PENDING_CANCEL';
         $update = $wpdb->update($wpdb->prefix . 'pagbank_recurring',
             ['canceled_at' => gmdate('Y/m/d H:i:s'), 'status' => $newStatus, 'canceled_reason' => $reason],
             ['id' => $subscription->id],
@@ -1440,6 +1620,14 @@ class Recurring
 
         if ($update)
         {
+            RecurringChangelog::log(
+                (int) $subscription->id,
+                'status_change',
+                'status',
+                $subscription->status,
+                $newStatus,
+                ['reason' => $reason, 'reason_type' => strtoupper($reasonType)]
+            );
             $reasonType = strtoupper($reasonType);
             switch ($reasonType) {
                 case 'CUSTOMER':
@@ -1513,6 +1701,14 @@ class Recurring
 
         if ($update)
         {
+            RecurringChangelog::log(
+                (int) $subscription->id,
+                'status_change',
+                'status',
+                $subscription->status,
+                'ACTIVE',
+                ['action' => 'uncancel']
+            );
             do_action(
                 'pagbank_recurring_subscription_canceled_suspension_notification',
                 $subscription,
@@ -1554,6 +1750,13 @@ class Recurring
 
         if ($update)
         {
+            RecurringChangelog::log(
+                (int) $subscription->id,
+                'status_change',
+                'status',
+                $subscription->status,
+                'PAUSED'
+            );
             $notifAction = current_user_can('manage_options') ? 'pagbank_recurring_subscription_paused_by_admin'
                 : 'pagbank_recurring_subscription_paused_by_customer';
             do_action($notifAction, $subscription, $initialOrder);
@@ -1577,23 +1780,47 @@ class Recurring
             $this->addNotice(__('O status atual da assinatura não permite esta alteração.', 'pagbank-connect'), $fromAdmin, 'error');
             return;
         }
-        //if next_bill_at < current date, update the next_bill_at with current time
+
+        $calendarMode = RecurringHelper::getBillingCalendarMode();
         $nextBill = $subscription->next_bill_at;
-        $isDueNow = gmdate('U', strtotime($nextBill)) <= gmdate('U');
+        $cycleDue = $subscription->cycle_due_at ?? $subscription->next_bill_at;
+        $isDueNow = gmdate('U', strtotime((string) $nextBill)) <= gmdate('U');
+        $chargeNow = false;
+
+        // PB-1125: overdue on unpause always charges once (ACTIVE unpaid would unlock restricted content).
+        // Calendar mode only decides the *next* due after that payment succeeds — not whether to charge now.
         if ($isDueNow) {
             $nextBill = gmdate('Y-m-d H:i:s');
             $status = 'PENDING';
+            $chargeNow = true;
+            if ($calendarMode === 'shift') {
+                // Restart the business due from resume; keep_anchor keeps the existing cycle_due_at.
+                $cycleDue = $nextBill;
+            }
         }
 
         $update = $wpdb->update($wpdb->prefix . 'pagbank_recurring',
-            ['paused_at' => null, 'status' => $status, 'next_bill_at' => $nextBill],
+            [
+                'paused_at'    => null,
+                'status'       => $status,
+                'next_bill_at' => $nextBill,
+                'cycle_due_at' => $cycleDue,
+            ],
             ['id' => $subscription->id],
-            ['%s', '%s', '%s'],
+            ['%s', '%s', '%s', '%s'],
             ['%d']
         );
 
         if ($update > 0)
         {
+            RecurringChangelog::log(
+                (int) $subscription->id,
+                'status_change',
+                'status',
+                $subscription->status,
+                $status,
+                ['action' => 'unpause', 'charge_now' => $chargeNow]
+            );
             $this->addNotice(__('Assinatura resumida com sucesso.', 'pagbank-connect'), $fromAdmin, 'success');
             do_action(
                 'pagbank_recurring_subscription_unpaused_notification',
@@ -1601,8 +1828,8 @@ class Recurring
                 $initialOrder
             );
             do_action('pagbank_recurring_subscription_status_changed', $subscription, $status);
-            
-            if ($isDueNow) {
+
+            if ($chargeNow) {
                 $this->processRecurringPayments($subscription);
                 $this->addNotice(__('Um pagamento devido foi processado.', 'pagbank-connect'), $fromAdmin, 'success');
             }
@@ -1610,6 +1837,131 @@ class Recurring
         }
 
         $this->addNotice(__('Não foi possível resumir a assinatura.', 'pagbank-connect'), $fromAdmin, 'error');
+    }
+
+    /**
+     * Customer advances next charge date (PB-1126).
+     *
+     * @noinspection PhpUnused
+     */
+    public function advanceSubscriptionAction(\stdClass $subscription): void
+    {
+        $this->rescheduleSubscriptionAction($subscription, 'advance');
+    }
+
+    /**
+     * Customer postpones next charge date (PB-1126).
+     *
+     * @noinspection PhpUnused
+     */
+    public function postponeSubscriptionAction(\stdClass $subscription): void
+    {
+        $this->rescheduleSubscriptionAction($subscription, 'postpone');
+    }
+
+    /**
+     * Shared advance/postpone handler (PB-1126).
+     */
+    private function rescheduleSubscriptionAction(\stdClass $subscription, string $mode): void
+    {
+        $fromAdmin = isset($_REQUEST['fromAdmin']) ? 'ADMIN' : ''; //phpcs:ignore WordPress.Security.NonceVerification
+
+        if ($subscription->status !== 'ACTIVE') {
+            $this->addNotice(
+                __('Somente assinaturas ativas podem ter a cobrança antecipada ou adiada.', 'pagbank-connect'),
+                $fromAdmin,
+                'error'
+            );
+            return;
+        }
+
+        $ymd = isset($_POST['reschedule_date'])
+            ? sanitize_text_field(wp_unslash((string) $_POST['reschedule_date']))
+            : (isset($_GET['reschedule_date']) ? sanitize_text_field(wp_unslash((string) $_GET['reschedule_date'])) : '');
+
+        $recHelper = new RecurringHelper();
+        if (!$recHelper->isRescheduleDateAllowed($subscription, $mode, $ymd)) {
+            $this->addNotice(__('Data inválida para esta ação.', 'pagbank-connect'), $fromAdmin, 'error');
+            return;
+        }
+
+        try {
+            $newDue = $recHelper->buildRescheduleDateTime($subscription, $ymd);
+        } catch (Exception $e) {
+            $this->addNotice(__('Data inválida para esta ação.', 'pagbank-connect'), $fromAdmin, 'error');
+            return;
+        }
+
+        $oldDue = $recHelper->getCycleDueDate($subscription);
+        $oldDueStr = $oldDue ? $oldDue->format('Y-m-d H:i:s') : (string) ($subscription->cycle_due_at ?? $subscription->next_bill_at ?? '');
+        $newDueStr = $newDue->format('Y-m-d H:i:s');
+        $now = new DateTime('now', new DateTimeZone('GMT'));
+        $chargeNow = $newDue <= $now;
+        $isPix = Recurring\RecurringPix::isPixSubscription($subscription);
+        // CC: PENDING + process now. PIX: stay ACTIVE so e-mail/account link flow works (PB-1114/1126).
+        $status = ($chargeNow && !$isPix) ? 'PENDING' : 'ACTIVE';
+
+        $updated = $this->updateSubscription($subscription, [
+            'cycle_due_at'    => $newDueStr,
+            'next_bill_at'    => $newDueStr,
+            'status'          => $status,
+            '_skip_changelog' => true,
+        ]);
+
+        if (!$updated) {
+            $this->addNotice(__('Não foi possível atualizar a data da cobrança.', 'pagbank-connect'), $fromAdmin, 'error');
+            return;
+        }
+
+        RecurringChangelog::log(
+            (int) $subscription->id,
+            $mode === 'advance' ? 'reschedule_advance' : 'reschedule_postpone',
+            'cycle_due_at',
+            $oldDueStr,
+            $newDueStr,
+            [
+                'next_bill_at' => $newDueStr,
+                'status'       => $status,
+                'charge_now'   => $chargeNow,
+                'pix'          => $isPix,
+            ]
+        );
+
+        if ($chargeNow) {
+            $fresh = $this->getSubscription((int) $subscription->id);
+            if ($isPix) {
+                if ($fresh) {
+                    Recurring\RecurringPix::notifyDueNow($fresh);
+                }
+                $this->addNotice(
+                    __('A cobrança PIX foi antecipada. Você receberá um e-mail com o link para pagar; o pedido também ficará disponível nos detalhes da assinatura.', 'pagbank-connect'),
+                    $fromAdmin,
+                    'notice'
+                );
+                return;
+            }
+            $this->addNotice(
+                __('A cobrança será processada agora com a data escolhida.', 'pagbank-connect'),
+                $fromAdmin,
+                'notice'
+            );
+            if ($fresh) {
+                $this->processRecurringPayments($fresh);
+            }
+            return;
+        }
+
+        $local = clone $newDue;
+        $local->setTimezone(wp_timezone());
+        $this->addNotice(
+            sprintf(
+                /* translators: %s: formatted next charge date */
+                __('Próxima cobrança remarcada para %s.', 'pagbank-connect'),
+                $local->format('d/m/Y H:i')
+            ),
+            $fromAdmin,
+            'success'
+        );
     }
 
     /**
@@ -1637,19 +1989,71 @@ class Recurring
      * @noinspection PhpUnused*/
     public function editSubscriptionAction(\stdClass $subscription): void
     {
-        $recurringAmount = sanitize_text_field($_POST['recurring_amount']);
-        $recurringAmount = preg_replace('/[^0-9,.]/', '', $recurringAmount);
-        $recurringAmount = str_replace(['.', ','], ['', '.'], $recurringAmount);
-        $recurringAmount = floatval(number_format((float) $recurringAmount, 2, '.', ''));
-        $update = $this->updateSubscription($subscription, [
-            'recurring_amount' => $recurringAmount,
-        ]);
-        $fromAdmin = 'ADMIN'; //phpcs:ignore WordPress.Security.NonceVerification
-        if ($update){
+        // Defense in depth (PB-1124): never allow customers to change amount/status/dates.
+        if (!$this->userCanManageSubscriptions()) {
+            wp_die(
+                esc_html(__('Você não tem permissão para editar esta assinatura.', 'pagbank-connect')),
+                esc_html(__('Acesso Negado', 'pagbank-connect')),
+                ['response' => 403]
+            );
+        }
+
+        $fromAdmin = 'ADMIN';
+        $data = [];
+
+        if (isset($_POST['recurring_amount'])) {
+            $recurringAmount = sanitize_text_field(wp_unslash((string) $_POST['recurring_amount']));
+            $recurringAmount = preg_replace('/[^0-9,.]/', '', $recurringAmount);
+            $recurringAmount = str_replace(['.', ','], ['', '.'], $recurringAmount);
+            $data['recurring_amount'] = floatval(number_format((float) $recurringAmount, 2, '.', ''));
+        }
+
+        // PB-1126: admin may set status + billing dates (logged via updateSubscription).
+        if (isset($_POST['status'])) {
+            $status = strtoupper(sanitize_key(wp_unslash((string) $_POST['status'])));
+            $allowed = array_keys(RecurringHelper::getAllStatuses());
+            if (!in_array($status, $allowed, true)) {
+                $this->addNotice(__('Status inválido.', 'pagbank-connect'), $fromAdmin, 'error');
+                return;
+            }
+            $data['status'] = $status;
+        }
+
+        foreach (['next_bill_at', 'cycle_due_at'] as $dateField) {
+            if (!isset($_POST[$dateField])) {
+                continue;
+            }
+            $raw = sanitize_text_field(wp_unslash((string) $_POST[$dateField]));
+            if ($raw === '') {
+                continue;
+            }
+            try {
+                $data[$dateField] = RecurringHelper::parseDateTimeLocalToGmt($raw);
+            } catch (Exception $e) {
+                $this->addNotice(
+                    sprintf(
+                        /* translators: %s: field name */
+                        __('Data inválida em %s.', 'pagbank-connect'),
+                        $dateField
+                    ),
+                    $fromAdmin,
+                    'error'
+                );
+                return;
+            }
+        }
+
+        if ($data === []) {
+            $this->addNotice(__('Nenhuma alteração enviada.', 'pagbank-connect'), $fromAdmin, 'error');
+            return;
+        }
+
+        $update = $this->updateSubscription($subscription, $data);
+        if ($update) {
             $this->addNotice(__('Assinatura atualizada com sucesso.', 'pagbank-connect'), $fromAdmin, 'success');
             return;
         }
-        $this->addNotice('Não foi possível atualizar a assinatura.', $fromAdmin, 'error');
+        $this->addNotice(__('Não foi possível atualizar a assinatura.', 'pagbank-connect'), $fromAdmin, 'error');
     }
 
     public function changePaymentMethodSubscriptionAction(\stdClass $subscription): void
@@ -1890,15 +2294,58 @@ class Recurring
     public function updateSubscription(\stdClass $subscription, array $data): bool
     {
         global $wpdb;
+
+        // Internal flag: caller already wrote a RecurringChangelog entry (e.g. reschedule).
+        $skipChangelog = !empty($data['_skip_changelog']);
+        unset($data['_skip_changelog']);
+
+        $formats = [];
+        foreach ($data as $value) {
+            if (is_int($value)) {
+                $formats[] = '%d';
+            } elseif (is_float($value)) {
+                $formats[] = '%f';
+            } else {
+                $formats[] = '%s';
+            }
+        }
+
         $update = $wpdb->update($wpdb->prefix . 'pagbank_recurring',
             $data,
             ['id' => $subscription->id],
-            ['%s', '%s', '%s'],
+            $formats,
             ['%d']
         );
         
         if ($update > 0)
         {
+            // PB-1126: audit critical field changes.
+            if (!$skipChangelog) {
+                $tracked = [
+                    'status'           => 'status_change',
+                    'recurring_amount' => 'amount_edit',
+                    'next_bill_at'     => 'field_change',
+                    'cycle_due_at'     => 'field_change',
+                ];
+                foreach ($tracked as $field => $event) {
+                    if (!array_key_exists($field, $data)) {
+                        continue;
+                    }
+                    $old = $subscription->{$field} ?? null;
+                    $new = $data[$field];
+                    if ((string) $old === (string) $new) {
+                        continue;
+                    }
+                    RecurringChangelog::log(
+                        (int) $subscription->id,
+                        $event,
+                        $field,
+                        $old,
+                        $new
+                    );
+                }
+            }
+
             do_action(
                 'pagbank_recurring_subscription_updated_notification',
                 $subscription,

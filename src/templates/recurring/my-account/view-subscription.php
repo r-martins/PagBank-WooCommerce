@@ -28,7 +28,7 @@ do_action('rm_pagbank_before_account_recurring_view_subscription', $subscription
             'pagbank-connect'
         ),
         '<mark class="order-number">' . esc_html($subscription->id) . '</mark>',
-        '<mark class="date">' . wc_format_datetime(wc_string_to_datetime($subscription->created_at)) . '</mark>', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        '<mark class="date">' . esc_html(Recurring::formatGmt($subscription->created_at)) . '</mark>',
         '<mark class="order-number"><a href="' . $initialOrder->get_view_order_url() . '">' . $initialOrder->get_id() . '</a></mark>', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         '<mark class="order-status">' .Recurring::getFriendlyStatus($subscription->status). '</mark>', // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
     )?></p>

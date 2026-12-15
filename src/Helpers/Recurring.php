@@ -46,7 +46,89 @@ class Recurring
             'PENDING_CANCEL' => __('Cancelamento Pendente', 'pagbank-connect'),
             'SUSPENDED' => __('Suspenso', 'pagbank-connect'),
             'PENDING' => __('Pendente', 'pagbank-connect'),
-            'CANCELED' => __('Cancelado', 'pagbank-connect'),];
+            'CANCELED' => __('Cancelado', 'pagbank-connect'),
+            'COMPLETED' => __('Finalizado', 'pagbank-connect'),
+        ];
+    }
+
+    /**
+     * Format a GMT MySQL datetime for display in the store timezone (PB-1127).
+     *
+     * Recurring columns are stored/processed in GMT; UI must use the site timezone.
+     * Uses wp_date() so month names follow the store locale.
+     *
+     * @param string|null $gmtMysql MySQL datetime in GMT (also accepts Y/m/d H:i:s).
+     * @param string|null $format   PHP date format; null = WP date_format + time_format.
+     */
+    public static function formatGmt(?string $gmtMysql, ?string $format = null): string
+    {
+        if ($gmtMysql === null || $gmtMysql === '' || $gmtMysql === '0000-00-00 00:00:00') {
+            return '';
+        }
+        $normalized = str_replace('/', '-', trim($gmtMysql));
+        try {
+            $dt = new DateTime($normalized, new DateTimeZone('GMT'));
+            $timestamp = $dt->getTimestamp();
+        } catch (Exception $e) {
+            return '';
+        }
+        if ($format === null) {
+            $format = trim((string) get_option('date_format') . ' ' . (string) get_option('time_format'));
+        }
+
+        return (string) wp_date($format, $timestamp);
+    }
+
+    /**
+     * Format GMT datetime with WooCommerce date format (localized, date only).
+     */
+    public static function formatGmtWcDate(?string $gmtMysql): string
+    {
+        $format = function_exists('wc_date_format') ? wc_date_format() : (string) get_option('date_format');
+
+        return self::formatGmt($gmtMysql, $format);
+    }
+
+    /**
+     * Format a GMT MySQL datetime for <input type="datetime-local"> in site timezone (PB-1126).
+     */
+    public static function formatDateTimeLocalInput(?string $gmtMysql): string
+    {
+        if ($gmtMysql === null || $gmtMysql === '' || $gmtMysql === '0000-00-00 00:00:00') {
+            return '';
+        }
+        try {
+            $dt = new DateTime(str_replace('/', '-', $gmtMysql), new DateTimeZone('GMT'));
+            $dt->setTimezone(wp_timezone());
+
+            return $dt->format('Y-m-d\TH:i:s');
+        } catch (Exception $e) {
+            return '';
+        }
+    }
+
+    /**
+     * Parse datetime-local (site TZ) into GMT MySQL datetime (PB-1126).
+     *
+     * @throws Exception
+     */
+    public static function parseDateTimeLocalToGmt(string $localValue): string
+    {
+        $localValue = trim(str_replace('T', ' ', $localValue));
+        if ($localValue === '') {
+            throw new Exception('empty_datetime');
+        }
+        // Allow Y-m-d H:i or Y-m-d H:i:s
+        if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $localValue)) {
+            $localValue .= ':00';
+        }
+        $dt = DateTime::createFromFormat('Y-m-d H:i:s', $localValue, wp_timezone());
+        if (!$dt instanceof DateTime) {
+            throw new Exception('invalid_datetime');
+        }
+        $dt->setTimezone(new DateTimeZone('GMT'));
+
+        return $dt->format('Y-m-d H:i:s');
     }
 
     public static function getFriendlyType($type): string
@@ -166,6 +248,193 @@ class Recurring
         }
         $interval = new DateInterval('P' . $cycle . $frequency);
         return $date->add($interval);
+    }
+
+    /**
+     * Global billing calendar mode (PB-1125): shift | keep_anchor.
+     * Falls back to the short-lived recurring_billing_date_on_recovery option if present.
+     */
+    public static function getBillingCalendarMode(): string
+    {
+        $mode = Params::getRecurringConfig('recurring_billing_calendar', '');
+        if ($mode === '') {
+            $mode = Params::getRecurringConfig('recurring_billing_date_on_recovery', 'shift');
+        }
+
+        return $mode === 'keep_anchor' ? 'keep_anchor' : 'shift';
+    }
+
+    /**
+     * Official cycle due date from a subscription row (cycle_due_at, else next_bill_at).
+     */
+    public function getCycleDueDate(?\stdClass $subscription): ?DateTime
+    {
+        if (!$subscription) {
+            return null;
+        }
+        $dueRaw = $subscription->cycle_due_at ?? null;
+        if ($dueRaw === null || $dueRaw === '' || $dueRaw === '0000-00-00 00:00:00') {
+            $dueRaw = $subscription->next_bill_at ?? null;
+        }
+        if ($dueRaw === null || $dueRaw === '' || $dueRaw === '0000-00-00 00:00:00') {
+            return null;
+        }
+
+        return new DateTime((string) $dueRaw, new DateTimeZone('GMT'));
+    }
+
+    /**
+     * Max days a customer may postpone (PB-1126). Filterable.
+     */
+    public static function getMaxPostponeDays(?\stdClass $subscription = null): int
+    {
+        $days = (int) apply_filters('rm_pagbank_recurring_max_postpone_days', 365, $subscription);
+
+        return max(1, min(3650, $days));
+    }
+
+    /**
+     * Allowed Y-m-d range (site timezone) for advance / postpone (PB-1126).
+     *
+     * @return array{min: string, max: string, due_ymd: string, today: string}|null
+     */
+    public function getRescheduleDateBounds(\stdClass $subscription, string $mode): ?array
+    {
+        $tz = wp_timezone();
+        $today = (new DateTime('now', $tz))->format('Y-m-d');
+        $dueGmt = $this->getCycleDueDate($subscription);
+        if (!$dueGmt) {
+            return null;
+        }
+        $dueLocal = clone $dueGmt;
+        $dueLocal->setTimezone($tz);
+        $dueYmd = $dueLocal->format('Y-m-d');
+
+        if ($mode === 'advance') {
+            return [
+                'min'     => $today,
+                'max'     => $dueYmd,
+                'due_ymd' => $dueYmd,
+                'today'   => $today,
+            ];
+        }
+        if ($mode === 'postpone') {
+            $minLocal = clone $dueLocal;
+            $minLocal->modify('+1 day');
+            $maxLocal = clone $dueLocal;
+            $maxLocal->modify('+' . self::getMaxPostponeDays($subscription) . ' days');
+
+            return [
+                'min'     => $minLocal->format('Y-m-d'),
+                'max'     => $maxLocal->format('Y-m-d'),
+                'due_ymd' => $dueYmd,
+                'today'   => $today,
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * Build GMT DateTime from customer-picked Y-m-d, keeping cycle_due_at time-of-day (PB-1126).
+     *
+     * @throws Exception
+     */
+    public function buildRescheduleDateTime(\stdClass $subscription, string $ymd): DateTime
+    {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $ymd)) {
+            throw new Exception('invalid_date');
+        }
+        $tz = wp_timezone();
+        $dueGmt = $this->getCycleDueDate($subscription);
+        if ($dueGmt) {
+            $dueLocal = clone $dueGmt;
+            $dueLocal->setTimezone($tz);
+            $timeLocal = $dueLocal->format('H:i:s');
+        } else {
+            $timeLocal = (new DateTime('now', $tz))->format('H:i:s');
+        }
+
+        $local = DateTime::createFromFormat('Y-m-d H:i:s', $ymd . ' ' . $timeLocal, $tz);
+        if (!$local instanceof DateTime) {
+            throw new Exception('invalid_date');
+        }
+        $gmt = clone $local;
+        $gmt->setTimezone(new DateTimeZone('GMT'));
+
+        return $gmt;
+    }
+
+    /**
+     * Validate Y-m-d against advance/postpone bounds (PB-1126).
+     */
+    public function isRescheduleDateAllowed(\stdClass $subscription, string $mode, string $ymd): bool
+    {
+        $bounds = $this->getRescheduleDateBounds($subscription, $mode);
+        if (!$bounds || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $ymd)) {
+            return false;
+        }
+
+        return $ymd >= $bounds['min'] && $ymd <= $bounds['max'];
+    }
+
+    /**
+     * Next bill after a successful recurring charge (PB-1125).
+     *
+     * - shift (default): from now + cycle.
+     * - keep_anchor: from cycle_due_at + cycle(s) until the result is in the future
+     *   (preserves calendar day; does not invent extra charges for skipped periods —
+     *   the charge that just succeeded is the only one for this resume/recovery).
+     *
+     * Retry cron must not change cycle_due_at — only next_bill_at.
+     */
+    public function calculateNextBillAfterSuccessfulCharge(
+        string $frequency,
+        int $cycle,
+        ?\stdClass $subscription = null
+    ): DateTime {
+        if (self::getBillingCalendarMode() !== 'keep_anchor') {
+            return $this->calculateNextBillingDate($frequency, $cycle, null, null);
+        }
+
+        $from = $this->getCycleDueDate($subscription);
+        $next = $this->calculateNextBillingDate($frequency, $cycle, null, $from);
+        $now = new DateTime('now', new DateTimeZone('GMT'));
+        // After a long pause + immediate charge, +1 cycle may still be in the past —
+        // advance the *schedule* only so ACTIVE is not due again on the next cron tick.
+        $guard = 0;
+        while ($next <= $now && $guard < 1200) {
+            $next = $this->calculateNextBillingDate($frequency, $cycle, null, $next);
+            $guard++;
+        }
+
+        return $next;
+    }
+
+    /**
+     * Advance cycle_due_at by whole cycles until it is strictly in the future (GMT).
+     */
+    public function nextFutureCycleDue(\stdClass $subscription): DateTime
+    {
+        $frequency = (string) ($subscription->recurring_type ?? 'monthly');
+        $cycle = max(1, (int) ($subscription->recurring_cycle ?? 1));
+        $due = $this->getCycleDueDate($subscription);
+        if (!$due) {
+            return new DateTime('now', new DateTimeZone('GMT'));
+        }
+
+        $now = new DateTime('now', new DateTimeZone('GMT'));
+        if ($due > $now) {
+            return $due;
+        }
+
+        $guard = 0;
+        while ($due <= $now && $guard < 1200) {
+            $due = $this->calculateNextBillingDate($frequency, $cycle, null, $due);
+            $guard++;
+        }
+
+        return $due;
     }
 
     public function getStatusFromOrder(WC_Order $order): string
@@ -714,8 +983,20 @@ class Recurring
         if (! $wp_rewrite->using_permalinks()) {
             $action_param = '&';
         }
-        // Friendly permalinks
-        return WC()->api_request_url('rm-pagbank-subscription-edit') . $action_param . 'action=' . $endpoint . '&id=' . $subscription->id;
+        // Friendly permalinks — PB-1124: signed with nonce (action + subscription id).
+        $url = WC()->api_request_url('rm-pagbank-subscription-edit')
+            . $action_param . 'action=' . rawurlencode((string) $endpoint)
+            . '&id=' . (int) $subscription->id;
+
+        return wp_nonce_url($url, self::subscriptionActionNonceName($endpoint, (int) $subscription->id));
+    }
+
+    /**
+     * Nonce action for wc-api subscription management (PB-1124).
+     */
+    public static function subscriptionActionNonceName($endpoint, int $subscriptionId): string
+    {
+        return 'rm_pagbank_subscription_' . sanitize_key((string) $endpoint) . '_' . $subscriptionId;
     }
 
     /**

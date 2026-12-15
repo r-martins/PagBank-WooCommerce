@@ -349,12 +349,16 @@ trait ProcessPayment
             }
 
             if ($shouldBeStatus == 'ACTIVE') {
+                // PB-1125: global calendar (shift vs keep_anchor); always refresh cycle_due_at.
+                $nextBillAt = $recurringHelper->calculateNextBillAfterSuccessfulCharge(
+                    $frequency,
+                    $cycle,
+                    $subscription
+                )->format('Y-m-d H:i:s');
                 $recurring->updateSubscription($subscription, [
-                    'next_bill_at' => $recurringHelper->calculateNextBillingDate(
-                        $frequency,
-                        $cycle
-                    )->format('Y-m-d H:i:s'),
-                    'retry_attempts_remaining' => null
+                    'next_bill_at' => $nextBillAt,
+                    'cycle_due_at' => $nextBillAt,
+                    'retry_attempts_remaining' => null,
                 ]);
             }
         }

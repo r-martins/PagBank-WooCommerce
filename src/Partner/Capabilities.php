@@ -91,9 +91,14 @@ class Capabilities
 
     private function probeVindi3ds(): bool
     {
-        $cacheKey = 'pagbank_vindi_3ds_' . $this->detector->fingerprint();
+        $fp = $this->detector->fingerprint();
+        $cacheKey = 'pagbank_vindi_3ds_' . $fp;
+        $minSyncKey = 'pagbank_vindi_3ds_min_sync_' . $fp;
         $cached = get_transient($cacheKey);
-        if ($cached === '1' || $cached === '0') {
+        $needMinSync = get_transient($minSyncKey) === false;
+
+        // Availability can stay cached 1h; MPI floor refresh is cheaper cadence (PB-1119).
+        if (($cached === '1' || $cached === '0') && !$needMinSync) {
             return $cached === '1';
         }
 
@@ -101,6 +106,12 @@ class Capabilities
             $api = new \RM_PagBank\Helpers\Api();
             $api->setConnectKey($this->detector->getConnectKey());
             $resp = $api->get('payment_methods', ['query' => 'code:credit_card_3ds'], 30);
+            // Bootstrap/refresh cached MPI floor from account settings (avoids chicken-egg when
+            // the real minimum is below the previous cache and enroll is never reached).
+            if (is_array($resp)) {
+                \RM_PagBank\Connect\Payments\VindiThreeDsMinimum::maybeUpdateFromPaymentMethods($resp);
+                set_transient($minSyncKey, '1', 15 * MINUTE_IN_SECONDS);
+            }
             $available = !empty($resp['credit_card_3ds']['available']);
             set_transient($cacheKey, $available ? '1' : '0', HOUR_IN_SECONDS);
             return $available;

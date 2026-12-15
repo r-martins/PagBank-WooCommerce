@@ -76,7 +76,7 @@ abstract class PixPaymentEmail extends RecurringEmails
         $this->subscription = $subscription;
         $this->payment_url = $paymentUrl;
         $this->placeholders['{subscription_id}'] = $subscription->id;
-        $this->placeholders['{next_bill_at}'] = wp_date('d/m/Y', (int) strtotime($subscription->next_bill_at . ' UTC'));
+        $this->placeholders['{next_bill_at}'] = RecurringHelper::formatGmt($subscription->next_bill_at, 'd/m/Y');
 
         if ($this->is_enabled() && $this->get_recipient() && $paymentUrl !== '') {
             $this->send(

@@ -134,23 +134,84 @@ class RecurringOrder
             'parent'    => $initialOrder->get_id(),
             'total' => $initialOrder->get_total('edit'),
         ]);
+
+        /**
+         * Items used as the source for the child (renewal) order.
+         * Default: line items from the initial order. Extensions may replace/swap variations.
+         *
+         * @param WC_Order_Item_Product[]|\Traversable $items
+         * @param object                               $subscription Row from pagbank_recurring.
+         * @param WC_Order                             $initialOrder
+         * @param WC_Order                             $order        Child order being built (empty of products yet).
+         */
+        $sourceItems = apply_filters(
+            'pagbank_recurring_child_order_source_items',
+            $initialOrder->get_items(),
+            $subscription,
+            $initialOrder,
+            $order
+        );
         
-        /** @var WC_Order_Item_Product $item */
-        foreach ($initialOrder->get_items() as $item){
+        /** @var WC_Order_Item_Product|array $item */
+        foreach ($sourceItems as $item) {
+            $productId = 0;
+            $quantity = 1.0;
+            $unitPrice = null;
+
+            if ($item instanceof WC_Order_Item_Product) {
+                $productId = $item->get_variation_id() ?: $item->get_product_id();
+                $quantity = (float) $item->get_quantity('edit');
+                // Historical behaviour: set_price receives the line total (not unit price).
+                $unitPrice = (float) $item->get_total('edit');
+            } elseif (is_array($item)) {
+                $productId = (int) ($item['product_id'] ?? ($item['variation_id'] ?? 0));
+                if (!$productId && !empty($item['variation_id'])) {
+                    $productId = (int) $item['variation_id'];
+                }
+                $quantity = (float) ($item['quantity'] ?? 1);
+                if (array_key_exists('price', $item)) {
+                    $unitPrice = (float) $item['price'];
+                } elseif (array_key_exists('total', $item)) {
+                    $unitPrice = (float) $item['total'];
+                }
+            } else {
+                continue;
+            }
+
+            /**
+             * Product/variation ID to add on the child order (easy variation swap).
+             *
+             * @param int                                  $productId
+             * @param WC_Order_Item_Product|array          $item
+             * @param object                               $subscription
+             * @param WC_Order                             $initialOrder
+             * @param WC_Order                             $order
+             */
+            $productId = (int) apply_filters(
+                'pagbank_recurring_child_order_product_id',
+                $productId,
+                $item,
+                $subscription,
+                $initialOrder,
+                $order
+            );
+
             /** @var WC_Product|null|false $itemObj */
-            $product_id = $item->get_variation_id() ?: $item->get_product_id();
-            $itemObj = wc_get_product($product_id);
+            $itemObj = wc_get_product($productId);
             if (!$itemObj || !is_object($itemObj) || !$itemObj->exists()) {
                 Functions::log('Produto de pedido recorrente não encontrado. Recorrência não foi processada.', 'error', [
                     'subscription' => $subscription->id,
-                    'item' => $item->get_id() ?: '',
+                    'product_id' => $productId,
+                    'item' => ($item instanceof WC_Order_Item_Product) ? ($item->get_id() ?: '') : '',
                 ]);
                 continue;
             }
             $itemObj->update_meta_data('_frequency', $initialOrder->get_meta('_recurring_frequency'));
             $itemObj->update_meta_data('_cycle', $initialOrder->get_meta('_recurring_cycle'));
-            $itemObj->set_price($item->get_total('edit')); // Note that this is not the charged amount
-            $order->add_product($itemObj, $item->get_quantity('edit'));
+            if ($unitPrice !== null) {
+                $itemObj->set_price($unitPrice); // Note: not necessarily the charged order total
+            }
+            $order->add_product($itemObj, $quantity);
         }
 
         $order->set_address($initialOrder->get_address('billing'), 'billing');
@@ -158,6 +219,8 @@ class RecurringOrder
         $order->set_payment_method_title($initialOrder->get_payment_method_title('edit'));
         $order->set_payment_method($initialOrder->get_payment_method('edit'));
 
+        // Charged amount always comes from subscription recurring_amount (± remaining discount).
+        // No filter here: silent total overrides break support/audit (use admin Valor Recorrente).
         $order->set_total($total);
 
         $shipping = new WC_Order_Item_Shipping();
@@ -192,6 +255,15 @@ class RecurringOrder
         }
 
         $order->save();
+
+        /**
+         * Fires after the child (renewal) order is built and saved, before charging.
+         *
+         * @param WC_Order $order
+         * @param object   $subscription
+         * @param WC_Order $initialOrder
+         */
+        do_action('pagbank_recurring_child_order_built', $order, $subscription, $initialOrder);
 
         return $order;
     }

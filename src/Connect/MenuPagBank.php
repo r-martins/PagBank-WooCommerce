@@ -323,7 +323,49 @@ class MenuPagBank
         $ordersListTable = new OrdersList($subscription);
         $ordersListTable->prepare_items();
         $ordersListTable->display();
+
+        // PB-1126: chronological change history.
+        self::renderSubscriptionChangelog((int) $subscription->id);
+
         echo '</div>';
+    }
+
+    /**
+     * Admin history table for subscription critical changes (PB-1126).
+     */
+    private static function renderSubscriptionChangelog(int $subscriptionId): void
+    {
+        $rows = \RM_PagBank\Connect\Recurring\RecurringChangelog::getForSubscription($subscriptionId, 100);
+        echo '<h2>' . esc_html__('Histórico', 'pagbank-connect') . '</h2>';
+        if (empty($rows)) {
+            echo '<p>' . esc_html__('Nenhuma alteração registrada ainda.', 'pagbank-connect') . '</p>';
+            return;
+        }
+        echo '<table class="widefat striped" style="max-width:960px"><thead><tr>';
+        echo '<th>' . esc_html__('Data', 'pagbank-connect') . '</th>';
+        echo '<th>' . esc_html__('Quem', 'pagbank-connect') . '</th>';
+        echo '<th>' . esc_html__('O quê', 'pagbank-connect') . '</th>';
+        echo '<th>' . esc_html__('De', 'pagbank-connect') . '</th>';
+        echo '<th>' . esc_html__('Para', 'pagbank-connect') . '</th>';
+        echo '</tr></thead><tbody>';
+        foreach ($rows as $row) {
+            $createdGmt = (string) ($row->created_at ?? '');
+            $createdLocal = $createdGmt !== ''
+                ? get_date_from_gmt($createdGmt, 'd/m/Y H:i')
+                : '—';
+            echo '<tr>';
+            echo '<td>' . esc_html($createdLocal) . '</td>';
+            echo '<td>' . esc_html(\RM_PagBank\Connect\Recurring\RecurringChangelog::actorLabel($row)) . '</td>';
+            echo '<td>' . esc_html(\RM_PagBank\Connect\Recurring\RecurringChangelog::eventLabel($row));
+            if (!empty($row->field_name)) {
+                echo ' <code>' . esc_html((string) $row->field_name) . '</code>';
+            }
+            echo '</td>';
+            echo '<td>' . esc_html((string) ($row->old_value ?? '—')) . '</td>';
+            echo '<td>' . esc_html((string) ($row->new_value ?? '—')) . '</td>';
+            echo '</tr>';
+        }
+        echo '</tbody></table>';
     }
 
     public static function renderPagbankSubscriptionEditPage(){
@@ -356,6 +398,9 @@ class MenuPagBank
         $subscriptionDetailsListTable = new SubscriptionEdit($subscription);
         $subscriptionDetailsListTable->prepare_items();
         $subscriptionDetailsListTable->display();
+
+        // PB-1126: history also on the edit screen.
+        self::renderSubscriptionChangelog((int) $subscription->id);
 
         echo '</div>';
     }

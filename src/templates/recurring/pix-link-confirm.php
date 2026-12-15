@@ -24,7 +24,7 @@ use RM_PagBank\Connect\Recurring\RecurringPix;
 
 defined( 'ABSPATH' ) || exit;
 
-$dueDate = wp_date( 'd/m/Y', (int) strtotime( $subscription->next_bill_at . ' UTC' ) );
+$dueDate = \RM_PagBank\Helpers\Recurring::formatGmt( $subscription->next_bill_at, 'd/m/Y' );
 $isOverdue = $subscription->status === 'SUSPENDED';
 $buttonClass = 'button alt' . ( function_exists( 'wc_wp_theme_get_element_class_name' ) && wc_wp_theme_get_element_class_name( 'button' ) ? ' ' . wc_wp_theme_get_element_class_name( 'button' ) : '' );
 ?>
