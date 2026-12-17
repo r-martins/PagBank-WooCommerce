@@ -230,6 +230,9 @@ Sim! Você pode [configurar descontos percentuais ou fixos](https://ajuda.pbinte
 
 == Changelog ==
 
+= 5.3.1 =
+* Correção: em assinatura no cartão, um segundo aviso de pagamento do mesmo pedido (mesmo com conteúdo diferente) não avança de novo a próxima cobrança nem o vencimento do ciclo.
+
 = 5.3.0 =
 * Novidade: o lojista pode permitir que o assinante **antecipe** ou **adie** a próxima cobrança (assinatura ativa), com seletor de data na Minha Conta. Antecipar aceita de hoje até o vencimento; adiar, do dia seguinte até 365 dias. Se a data for hoje/vencida, cartão cobra na hora; PIX envia o e-mail com o link (sem redirecionar para o QR).
 * Melhoria: atalhos rápidos de data ao antecipar/adiar (Hoje, Amanhã, Semana que vem / +7 e +15 dias).
