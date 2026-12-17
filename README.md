@@ -15,7 +15,8 @@ Conheça a Nova Geração das nossas integrações com **Vindi e PagBank** (v. 5
 
 Veja mais detalhes no nosso **[site oficial](https://pbintegracoes.com/woocommerce/?utm_source=github-woo)**.
 
-### Novidades recentes (v. 5.3.0)
+### Novidades recentes (v. 5.3.1)
+* Correção: em assinatura no cartão, um segundo aviso de pagamento do mesmo pedido não avança de novo a próxima cobrança nem o vencimento do ciclo.
 * Assinante pode **antecipar ou adiar** a próxima cobrança (opcional); admin edita status/datas e vê o **histórico** da assinatura; atalhos rápidos de data.
 * Calendário de cobrança: manter o dia de vencimento do ciclo ou remarcar a partir do pagamento/retomada; retomada vencida cobra o ciclo devido.
 * Datas da assinatura exibidas no **fuso da loja** (gravação/processamento em GMT).

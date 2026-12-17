@@ -30,6 +30,8 @@ trait ProcessPayment
     {
         $cronMsg = wp_doing_cron() ? __(' (Atualizado via Cron)', 'pagbank-connect') : '';
         $notePrefix = Branding::notePrefix($order);
+        // PB-1130: capture before payment_complete so a later PAID replay can be recognized.
+        $wasAlreadyPaid = $order->is_paid();
         $md5 = md5(serialize($order_data));
         $currentPm = (string) OrderMeta::get($order, 'payment_method');
         // Hosted checkout webhooks often omit charge.payment_method — keep reprocessing until remapped.
@@ -349,6 +351,20 @@ trait ProcessPayment
             }
 
             if ($shouldBeStatus == 'ACTIVE') {
+                // PB-1130: same child order must advance the calendar only once (same idea as PIX).
+                // MD5 of the payload is not enough: a second PAID with a different body (event, GET vs webhook)
+                // would otherwise add another cycle — visible in keep_anchor.
+                if ($order->get_meta('_rm_recurring_cycle_applied') === 'yes') {
+                    return;
+                }
+                $order->update_meta_data('_rm_recurring_cycle_applied', 'yes');
+                $order->save_meta_data();
+
+                // Orders paid before this mark existed: stamp and do not advance again.
+                if ($wasAlreadyPaid) {
+                    return;
+                }
+
                 // PB-1125: global calendar (shift vs keep_anchor); always refresh cycle_due_at.
                 $nextBillAt = $recurringHelper->calculateNextBillAfterSuccessfulCharge(
                     $frequency,
