@@ -29,6 +29,8 @@ if (!$caps->hasSplit()) {
 $integrations_fields = array_merge($dokan_fields, $wcbcf_fields);
 
 $integrations_options = get_option('woocommerce_rm-pagbank-integrations_settings', []);
+$can_manage_split = \RM_PagBank\Helpers\AdminAccess::canManageSensitiveSettings();
+$dokan_split_keys = \RM_PagBank\Helpers\AdminAccess::dokanSplitKeys();
 
 $dokan_is_active = function_exists('dokan');
 
@@ -76,6 +78,10 @@ $is_integration_field_active = static function (array $field) use ($dokan_is_act
             $field_id = $field['id'];
             $field_value = isset($integrations_options[$key]) ? $integrations_options[$key] : (isset($field['default']) ? $field['default'] : '');
             $field_active = $is_integration_field_active($field);
+            // Shop managers keep CNPJ compatibility. Dokan split stays with administrators.
+            if (!$can_manage_split && ($key === 'dokan_split_section' || in_array($key, $dokan_split_keys, true))) {
+                continue;
+            }
             
             switch ($field['type']) {
                 case 'title':

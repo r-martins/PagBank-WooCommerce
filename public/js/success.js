@@ -17,7 +17,14 @@ function handleSuccessBehaviorPagbank(){
     if (typeof pagbankVars !== 'undefined' && pagbankVars.successBehavior != '' && (pagbankVars.orderStatus == 'processing' || pagbankVars.orderStatus == 'completed')) {
         switch (pagbankVars.successBehavior) {
             case 'redirect':
-                window.location.href = pagbankVars.successBehaviorUrl;
+                try {
+                    const redirectUrl = new URL(pagbankVars.successBehaviorUrl, window.location.origin);
+                    if (redirectUrl.protocol === 'http:' || redirectUrl.protocol === 'https:') {
+                        window.location.href = redirectUrl.href;
+                    }
+                } catch (e) {
+                    console.error("PB Integrações: URL de redirecionamento inválida.", e);
+                }
                 break;
             case 'js':
                 try {

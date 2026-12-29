@@ -76,6 +76,13 @@ class Gateway extends WC_Payment_Gateway_CC
      */
     public function process_admin_options()
     {
+        // Shop managers can save operational fields. Sensitive values stay as stored
+        // because those fields are removed from form_fields and the option guard
+        // restores them if a request tries to write them anyway.
+        if (!\RM_PagBank\Helpers\AdminAccess::canManageSensitiveSettings()) {
+            return parent::process_admin_options();
+        }
+
         $connectKey = isset($_POST[$this->get_field_key('connect_key')])
             ? sanitize_text_field(wp_unslash($_POST[$this->get_field_key('connect_key')]))
             : (string) $this->get_option('connect_key', '');
@@ -302,6 +309,23 @@ class Gateway extends WC_Payment_Gateway_CC
         $this->form_fields = array_merge(...$fields);
 
         $this->maybeHideSplitFields();
+        $this->maybeHideSensitiveFields();
+    }
+
+    /**
+     * Shop managers keep operational settings. Credentials, split, success-page
+     * behavior and risk flags stay with administrators.
+     */
+    private function maybeHideSensitiveFields(): void
+    {
+        if (!\RM_PagBank\Helpers\AdminAccess::shouldRestrictSettingsUi()) {
+            return;
+        }
+
+        $this->form_fields = \RM_PagBank\Helpers\AdminAccess::withoutKeys(
+            $this->form_fields,
+            \RM_PagBank\Helpers\AdminAccess::generalSensitiveFormKeys()
+        );
     }
 
     /**
@@ -351,7 +375,11 @@ class Gateway extends WC_Payment_Gateway_CC
 
         // Drop stale split flag when viewing settings under a Vindi key
         $caps = new \RM_PagBank\Partner\Capabilities();
-        if (!$caps->hasSplit() && $this->get_option('split_payments_enabled', 'no') === 'yes') {
+        if (
+            \RM_PagBank\Helpers\AdminAccess::canManageSensitiveSettings()
+            && !$caps->hasSplit()
+            && $this->get_option('split_payments_enabled', 'no') === 'yes'
+        ) {
             $this->update_option('split_payments_enabled', 'no');
         }
 
@@ -981,6 +1009,7 @@ class Gateway extends WC_Payment_Gateway_CC
         // Extract and sanitize connect status info
         $dateFormat = get_option('date_format');
         $status   = strtoupper($info['status'] ?? 'UNKNOWN');
+        $canSeeAccount = \RM_PagBank\Helpers\AdminAccess::canManageSensitiveSettings();
         $email    = esc_html($info['authorizerEmail'] ?? 'N/A');
         $accountId    = esc_html((string) ($info['accountId'] ?? 'N/A'));
         $expires  = esc_html(isset($info['expiresAt']) && $info['expiresAt'] ? date_i18n($dateFormat, strtotime($info['expiresAt'])) : '-');
@@ -988,8 +1017,11 @@ class Gateway extends WC_Payment_Gateway_CC
         $sandbox  = $isSandbox ? 'Sim' : 'Não';
         $sandbox = !isset($info['isSandbox']) ? 'Desconhecido' : $sandbox;
         $branding = new Branding(PartnerDetector::fromKey($connect_key));
-        $message  = $branding->accountLabel() . ": $email <br>";
-        $message .= "Account ID: $accountId <br>";
+        $message = '';
+        if ($canSeeAccount) {
+            $message .= $branding->accountLabel() . ": $email <br>";
+            $message .= "Account ID: $accountId <br>";
+        }
         if (!empty($info['partner'])) {
             $message .= 'Partner: ' . esc_html((string) $info['partner']) . ' <br>';
         }

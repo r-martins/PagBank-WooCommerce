@@ -88,16 +88,34 @@ add_action('admin_init', function() {
     );
     
     if ($is_integrations_page && isset($_POST['save']) && check_admin_referer('woocommerce-settings')) {
-        
+        if (!current_user_can('manage_woocommerce')) {
+            wp_die(esc_html__('Você não tem permissão para salvar estas configurações.', 'pagbank-connect'), 403);
+        }
+
         // Get all posted data first
         $integrations_settings = [];
         $fields = include WC_PAGSEGURO_CONNECT_BASE_DIR.'/admin/views/settings/dokan-split-fields.php';
         $fields = array_merge($fields, include WC_PAGSEGURO_CONNECT_BASE_DIR.'/admin/views/settings/wcbcf-fields.php');
+        $previous_integrations = get_option('woocommerce_rm-pagbank-integrations_settings', []);
+        if (!is_array($previous_integrations)) {
+            $previous_integrations = [];
+        }
+        $can_manage_split = \RM_PagBank\Helpers\AdminAccess::canManageSensitiveSettings();
+        $dokan_split_keys = \RM_PagBank\Helpers\AdminAccess::dokanSplitKeys();
         
         foreach ($fields as $key => $field) {
             // HTML form uses $key as name attribute, so we need to check $_POST[$key]
             // Skip title fields as they don't have values
             if ($field['type'] === 'title') {
+                continue;
+            }
+
+            // Split Dokan stays with administrators. A shop manager save must not
+            // clear these keys just because the disabled fields were not posted.
+            if (!$can_manage_split && in_array($key, $dokan_split_keys, true)) {
+                if (array_key_exists($key, $previous_integrations)) {
+                    $integrations_settings[$key] = $previous_integrations[$key];
+                }
                 continue;
             }
             

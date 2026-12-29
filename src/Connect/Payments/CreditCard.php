@@ -129,6 +129,14 @@ class CreditCard extends Common
         
         $charge->setPaymentMethod($paymentMethod);
 
+        // PB-1137: the posted installment count must exist in the plans allowed for this order.
+        Params::assertCardInstallmentsAllowed(
+            $paymentMethod->getInstallments(),
+            (float) $this->order->get_total(),
+            (string) OrderMeta::get($this->order, '_card_first_digits'),
+            $this->order
+        );
+
         if ($paymentMethod->getInstallments() > 1) {
             $selectedInstallments = $paymentMethod->getInstallments();
             $installments = Params::getInstallments(
@@ -136,7 +144,10 @@ class CreditCard extends Common
                 OrderMeta::get($this->order, '_card_first_digits')
             );
             $installment = Params::extractInstallment($installments, $selectedInstallments);
-            if ($installment['fees']) {
+            if (!is_array($installment)) {
+                throw new Exception(__('O número de parcelas escolhido não está disponível para este pedido.', 'pagbank-connect'));
+            }
+            if (!empty($installment['fees'])) {
                 $interest = new Interest();
                 $interest->setInstallments($installment['fees']['buyer']['interest']['installments']);
                 $interest->setTotal($installment['fees']['buyer']['interest']['total']);

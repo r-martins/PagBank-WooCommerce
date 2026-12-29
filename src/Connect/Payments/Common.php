@@ -826,14 +826,22 @@ class Common
             // Define the variables
             $order = new WC_Order($order_id);
 
+            $successBehavior = (string) Params::getConfig('success_behavior', '');
+            $successBehaviorUrl = \RM_PagBank\Helpers\AdminAccess::sanitizeSuccessRedirectUrl(
+                (string) Functions::applyOrderPlaceholders(
+                    Params::getConfig('success_behavior_url', wc_get_page_permalink('myaccount')),
+                    $order
+                )
+            );
+            if ($successBehavior === 'redirect' && $successBehaviorUrl === '') {
+                $successBehavior = '';
+            }
+
             $jsVars = array(
                 'orderId'            => $order_id,
                 'orderStatus'        => $order->get_status(),
-                'successBehavior'    => Params::getConfig('success_behavior', ''),
-                'successBehaviorUrl' => Functions::applyOrderPlaceholders(
-                    Params::getConfig('success_behavior_url', wc_get_page_permalink('myaccount')),
-                    $order
-                ),
+                'successBehavior'    => $successBehavior,
+                'successBehaviorUrl' => $successBehaviorUrl,
                 'successBehaviorJs'  => json_encode(
                     Functions::applyOrderPlaceholders(
                     Params::getConfig('success_behavior_js', ''), 
