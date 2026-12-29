@@ -1020,7 +1020,8 @@ jQuery(document).ready(function ($) {
     let wooCheckoutSubmitHandler = null;
     const isNativePostPaymentForm = function (formEl) {
         const id = formEl && formEl.id ? formEl.id : '';
-        return id === 'add_payment_method' || id === 'order_update';
+        // PB-1141: order-pay (#order_review) is a native POST. WC submitOrder only blocks the form.
+        return id === 'add_payment_method' || id === 'order_update' || id === 'order_review';
     };
     const captureWooCheckoutSubmitHandler = function (formEl) {
         if (!formEl || typeof jQuery._data !== 'function') {
@@ -1063,11 +1064,11 @@ jQuery(document).ready(function ($) {
             isSubmitting = false;
             return;
         }
-        // Wallet / change-card: always native POST (bypass jQuery so we do not re-enter
-        // pagBankSubmitHandler). Never call WC's add-payment-method loading-only callback.
+        // Wallet / change-card / order-pay: native POST (bypass jQuery so we do not re-enter
+        // pagBankSubmitHandler). WC's order-pay submitOrder only shows the loading overlay.
         if (isNativePostPaymentForm(formEl)) {
             try {
-                console.debug('PB Integrações: submit nativo (carteira/troca de cartão)', formEl.id);
+                console.debug('PB Integrações: submit nativo (carteira/troca de cartão/pagar pedido)', formEl.id);
                 jQuery(formEl).block({
                     message: null,
                     overlayCSS: { background: '#fff', opacity: 0.6 },
@@ -1083,7 +1084,7 @@ jQuery(document).ready(function ($) {
         if (!wooCheckoutSubmitHandler) {
             wooCheckoutSubmitHandler = captureWooCheckoutSubmitHandler(formEl);
         }
-        // Classic checkout / order-pay: call WC AJAX handler (avoid native POST — Ticketera).
+        // Classic checkout: call WC AJAX handler (avoid native POST — Ticketera).
         if (typeof wooCheckoutSubmitHandler === 'function') {
             try {
                 console.debug('PB Integrações: retomando via handler WooCommerce capturado');

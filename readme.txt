@@ -231,6 +231,7 @@ Sim! Você pode [configurar descontos percentuais ou fixos](https://ajuda.pbinte
 == Changelog ==
 
 = 5.3.2 =
+* Correção: na página Pagar pedido, o botão Pagar pedido volta a enviar o pagamento em vez de ficar carregando.
 * Segurança: somente administradores podem alterar a Connect Key, a divisão de pagamentos, o JavaScript e o redirecionamento da tela de sucesso, os dados enviados à análise de risco e as opções de 3DS. Gerentes de loja continuam com pedidos, assinaturas e as demais configurações.
 * Segurança: as instruções de PIX e boleto no checkout em blocos passam pelo mesmo filtro do checkout clássico. O redirecionamento da tela de sucesso aceita apenas endereços http ou https.
 * Segurança: o checkout só aceita o número de parcelas permitido pela loja. A primeira cobrança de uma assinatura permanece à vista, e um plano inexistente não segue sem os juros do comprador.
