@@ -606,6 +606,14 @@ class OrderMetaBoxes
             } else {
                 throw new \Exception('Nenhum dado de split disponível.');
             }
+
+            // PB-1140: scrub poisoned meta before admin modal (stored XSS).
+            $split_data = \RM_PagBank\Connect\Payments\Common::sanitizeSplitDataForMeta(
+                is_array($split_data) ? $split_data : null
+            );
+            if (empty($split_data)) {
+                throw new \Exception('Dados do split inválidos.');
+            }
             
             wp_send_json_success([
                 'data' => $split_data,

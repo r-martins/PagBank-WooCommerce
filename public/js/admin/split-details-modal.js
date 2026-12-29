@@ -105,10 +105,10 @@
         html += '<tr><td><strong>Status:</strong></td><td><span class="status-' + (data.status || '').toLowerCase() + '">' + escapeHtml(data.status || 'N/A') + '</span></td></tr>';
         html += '<tr><td><strong>Método:</strong></td><td>' + escapeHtml(data.method || 'N/A') + '</td></tr>';
         if (data.created_at) {
-            html += '<tr><td><strong>Criado em:</strong></td><td>' + formatDate(data.created_at) + '</td></tr>';
+            html += '<tr><td><strong>Criado em:</strong></td><td>' + escapeHtml(formatDate(data.created_at)) + '</td></tr>';
         }
         if (data.confirmed_at) {
-            html += '<tr><td><strong>Confirmado em:</strong></td><td>' + formatDate(data.confirmed_at) + '</td></tr>';
+            html += '<tr><td><strong>Confirmado em:</strong></td><td>' + escapeHtml(formatDate(data.confirmed_at)) + '</td></tr>';
         }
         html += '</table>';
         html += '</div>';
@@ -122,8 +122,8 @@
                 html += '<tr><td><strong>ID do Pagamento:</strong></td><td><code>' + escapeHtml(data.payment.id) + '</code></td></tr>';
             }
             if (data.payment.amount) {
-                const amount = data.payment.amount.value ? (data.payment.amount.value / 100).toFixed(2) : '0.00';
-                html += '<tr><td><strong>Valor:</strong></td><td>R$ ' + amount + '</td></tr>';
+                const amount = formatMoneyFromCents(data.payment.amount.value);
+                html += '<tr><td><strong>Valor:</strong></td><td>R$ ' + escapeHtml(amount) + '</td></tr>';
             }
             if (data.payment.method) {
                 html += '<tr><td><strong>Método:</strong></td><td>' + escapeHtml(data.payment.method) + '</td></tr>';
@@ -156,15 +156,16 @@
                 }
                 if (receiver.amount && receiver.amount.value !== undefined) {
                     if (data.method === 'PERCENTAGE') {
-                        html += '<tr><td><strong>Percentual:</strong></td><td>' + receiver.amount.value + '%</td></tr>';
+                        const pct = formatPercentage(receiver.amount.value);
+                        html += '<tr><td><strong>Percentual:</strong></td><td>' + escapeHtml(pct) + '%</td></tr>';
                         if (data.payment && data.payment.amount && data.payment.amount.value) {
-                            const totalValue = data.payment.amount.value / 100;
-                            const receiverValue = (totalValue * receiver.amount.value) / 100;
-                            html += '<tr><td><strong>Valor Pago:</strong></td><td>R$ ' + receiverValue.toFixed(2) + '</td></tr>';
+                            const totalValue = toFiniteNumber(data.payment.amount.value) / 100;
+                            const receiverValue = (totalValue * toFiniteNumber(receiver.amount.value)) / 100;
+                            html += '<tr><td><strong>Valor Pago:</strong></td><td>R$ ' + escapeHtml(receiverValue.toFixed(2)) + '</td></tr>';
                         }
                     } else {
-                        const value = receiver.amount.value / 100;
-                        html += '<tr><td><strong>Valor:</strong></td><td>R$ ' + value.toFixed(2) + '</td></tr>';
+                        const value = formatMoneyFromCents(receiver.amount.value);
+                        html += '<tr><td><strong>Valor:</strong></td><td>R$ ' + escapeHtml(value) + '</td></tr>';
                     }
                 }
                 if (receiver.reason) {
@@ -199,6 +200,20 @@
         return html;
     }
     
+    function toFiniteNumber(value) {
+        const num = Number(value);
+        return Number.isFinite(num) ? num : 0;
+    }
+
+    function formatPercentage(value) {
+        const num = toFiniteNumber(value);
+        return Number.isInteger(num) ? String(num) : num.toFixed(2);
+    }
+
+    function formatMoneyFromCents(value) {
+        return (toFiniteNumber(value) / 100).toFixed(2);
+    }
+
     /**
      * Escape HTML to prevent XSS
      */

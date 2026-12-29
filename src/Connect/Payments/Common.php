@@ -589,15 +589,22 @@ class Common
     {
         // PagBank: Pix/boleto may embed splits on qr_codes / payment_method.
         if (!empty($response['qr_codes'][0]['splits']) && is_array($response['qr_codes'][0]['splits'])) {
-            OrderMeta::set($order, '_split_data', $response['qr_codes'][0]['splits'], true);
-            OrderMeta::set($order, '_split_applied', true, true);
+            $sanitized = self::sanitizeSplitDataForMeta($response['qr_codes'][0]['splits']);
+            if (!empty($sanitized)) {
+                OrderMeta::set($order, '_split_data', $sanitized, true);
+                OrderMeta::set($order, '_split_applied', true, true);
+            }
         } elseif (!empty($response['charges'][0]['payment_method']['splits'])
             && is_array($response['charges'][0]['payment_method']['splits'])) {
-            OrderMeta::set($order, '_split_data', $response['charges'][0]['payment_method']['splits'], true);
-            OrderMeta::set($order, '_split_applied', true, true);
+            $sanitized = self::sanitizeSplitDataForMeta($response['charges'][0]['payment_method']['splits']);
+            if (!empty($sanitized)) {
+                OrderMeta::set($order, '_split_data', $sanitized, true);
+                OrderMeta::set($order, '_split_applied', true, true);
+            }
         } elseif (!empty($response['bill_affiliates']) && is_array($response['bill_affiliates'])) {
             // Vindi: top-level bill_affiliates (+ optional split_applied).
             $normalized = self::normalizeBillAffiliatesToSplitData($response['bill_affiliates']);
+            $normalized = self::sanitizeSplitDataForMeta($normalized);
             if (!empty($normalized['receivers'])) {
                 OrderMeta::set($order, '_split_data', $normalized, true);
                 OrderMeta::set($order, '_split_applied', true, true);
@@ -620,6 +627,7 @@ class Common
                 }
                 try {
                     $split_details = self::fetchSplitDetails((string) $link['href']);
+                    $split_details = self::sanitizeSplitDataForMeta($split_details);
                     if (!empty($split_details)) {
                         OrderMeta::set($order, '_split_data', $split_details, true);
                         OrderMeta::set($order, '_split_applied', true, true);
@@ -688,6 +696,171 @@ class Common
     }
 
     /**
+     * Sanitize split payload before persisting or returning to admin (PB-1140 / stored XSS in split modal).
+     *
+     * @param array<string, mixed>|null $splitData
+     * @return array<string, mixed>|null
+     */
+    public static function sanitizeSplitDataForMeta(?array $splitData): ?array
+    {
+        if ($splitData === null || $splitData === []) {
+            return $splitData;
+        }
+
+        $method = '';
+        if (isset($splitData['method'])) {
+            $method = strtoupper(sanitize_text_field((string) $splitData['method']));
+            if ($method !== 'FIXED' && $method !== 'PERCENTAGE') {
+                $method = '';
+            }
+        }
+
+        $out = $splitData;
+
+        if (isset($splitData['id'])) {
+            $out['id'] = sanitize_text_field((string) $splitData['id']);
+        }
+        if (isset($splitData['status'])) {
+            $out['status'] = sanitize_text_field((string) $splitData['status']);
+        }
+        if ($method !== '') {
+            $out['method'] = $method;
+        }
+        foreach (['created_at', 'confirmed_at'] as $dateKey) {
+            if (isset($splitData[$dateKey])) {
+                $out[$dateKey] = sanitize_text_field((string) $splitData[$dateKey]);
+            }
+        }
+        if (isset($splitData['partner'])) {
+            $out['partner'] = sanitize_key((string) $splitData['partner']);
+        }
+
+        if (isset($splitData['payment']) && is_array($splitData['payment'])) {
+            $payment = $splitData['payment'];
+            $sanitizedPayment = $payment;
+            if (isset($payment['id'])) {
+                $sanitizedPayment['id'] = sanitize_text_field((string) $payment['id']);
+            }
+            if (isset($payment['method'])) {
+                $sanitizedPayment['method'] = sanitize_text_field((string) $payment['method']);
+            }
+            if (array_key_exists('paid', $payment)) {
+                $sanitizedPayment['paid'] = (bool) $payment['paid'];
+            }
+            if (isset($payment['amount']) && is_array($payment['amount'])) {
+                $rawAmt = $payment['amount']['value'] ?? null;
+                if ($rawAmt !== null && is_numeric($rawAmt)) {
+                    $sanitizedPayment['amount']['value'] = (int) round((float) $rawAmt);
+                } elseif (array_key_exists('value', $payment['amount'])) {
+                    unset($sanitizedPayment['amount']['value']);
+                }
+            }
+            $out['payment'] = $sanitizedPayment;
+        }
+
+        if (isset($splitData['receivers']) && is_array($splitData['receivers'])) {
+            $effectiveMethod = $method !== '' ? $method : 'PERCENTAGE';
+            $receivers = [];
+            foreach ($splitData['receivers'] as $receiver) {
+                if (!is_array($receiver)) {
+                    continue;
+                }
+                $clean = self::sanitizeSplitReceiverForMeta($receiver, $effectiveMethod);
+                if ($clean !== null) {
+                    $receivers[] = $clean;
+                }
+            }
+            $out['receivers'] = $receivers;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<string, mixed> $receiver
+     * @return array<string, mixed>|null
+     */
+    private static function sanitizeSplitReceiverForMeta(array $receiver, string $method): ?array
+    {
+        $rawValue = $receiver['amount']['value'] ?? null;
+        if ($rawValue !== null && !is_numeric($rawValue)) {
+            return null;
+        }
+
+        if ($method === 'FIXED') {
+            $numericValue = $rawValue === null ? 0 : (int) round((float) $rawValue);
+        } else {
+            $numericValue = $rawValue === null ? 0.0 : (float) (0 + $rawValue);
+        }
+
+        $clean = $receiver;
+        if (isset($receiver['type'])) {
+            $clean['type'] = sanitize_text_field((string) $receiver['type']);
+        }
+        if (isset($receiver['reason'])) {
+            $clean['reason'] = sanitize_text_field(wp_strip_all_tags((string) $receiver['reason']));
+        }
+
+        if (isset($receiver['account']) && is_array($receiver['account'])) {
+            $account = [];
+            if (isset($receiver['account']['id'])) {
+                $account['id'] = sanitize_text_field((string) $receiver['account']['id']);
+            }
+            if (isset($receiver['account']['email'])) {
+                $email = sanitize_email((string) $receiver['account']['email']);
+                if ($email !== '') {
+                    $account['email'] = $email;
+                }
+            }
+            $clean['account'] = $account;
+        }
+
+        $clean['amount'] = ['value' => $numericValue];
+
+        if (isset($receiver['configurations']) && is_array($receiver['configurations'])) {
+            $clean['configurations'] = self::sanitizeSplitReceiverConfigurationsForMeta($receiver['configurations']);
+        }
+
+        return $clean;
+    }
+
+    /**
+     * @param array<string, mixed> $configurations
+     * @return array<string, mixed>
+     */
+    private static function sanitizeSplitReceiverConfigurationsForMeta(array $configurations): array
+    {
+        $out = $configurations;
+
+        if (array_key_exists('liable', $configurations)) {
+            $out['liable'] = (bool) $configurations['liable'];
+        }
+
+        if (isset($configurations['custody']) && is_array($configurations['custody'])) {
+            $custody = $configurations['custody'];
+            if (array_key_exists('apply', $custody)) {
+                $out['custody']['apply'] = (bool) $custody['apply'];
+            }
+            if (isset($custody['release']['scheduled'])) {
+                $out['custody']['release']['scheduled'] = sanitize_text_field(
+                    (string) $custody['release']['scheduled']
+                );
+            }
+        }
+
+        if (isset($configurations['chargeback']['charge_transfer']['percentage'])) {
+            $pct = $configurations['chargeback']['charge_transfer']['percentage'];
+            if (is_numeric($pct)) {
+                $out['chargeback']['charge_transfer']['percentage'] = (float) (0 + $pct);
+            } else {
+                unset($out['chargeback']['charge_transfer']['percentage']);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Fetch split details from PagBank API
      * Static method that can be called from anywhere
      * 
@@ -719,7 +892,7 @@ class Common
                     throw new \Exception('Resposta vazia ao buscar detalhes do split');
                 }
                 
-                return $split_data;
+                return self::sanitizeSplitDataForMeta($split_data);
             } catch (\Exception $e) {
                 throw new \Exception('Erro ao buscar detalhes do split via API autenticada: ' . $e->getMessage());
             }
@@ -763,7 +936,7 @@ class Common
             throw new \Exception('Resposta inválida ao buscar detalhes do split: ' . json_last_error_msg());
         }
 
-        return $split_data;
+        return self::sanitizeSplitDataForMeta($split_data);
     }
 
     /**
