@@ -489,6 +489,7 @@ class DokanHooks
         $label = \RM_PagBank\Helpers\SplitIdentity::fieldLabel();
         $registerUrl = \RM_PagBank\Helpers\SplitIdentity::selfServiceRegisterUrl();
         $lookupUrl = \RM_PagBank\Helpers\SplitIdentity::selfServiceLookupUrl();
+        $canEditAccount = \RM_PagBank\Helpers\AdminAccess::canManageSensitiveSettings();
 
         ?>
         <tr>
@@ -507,6 +508,7 @@ class DokanHooks
                     id="<?php echo esc_attr($fieldName); ?>"
                     name="<?php echo esc_attr($fieldName); ?>"
                     value="<?php echo esc_attr($account_id); ?>"
+                    <?php disabled(!$canEditAccount); ?>
                     <?php if ($isVindi): ?>
                         pattern="\d{1,12}"
                         maxlength="12"
@@ -552,6 +554,10 @@ class DokanHooks
      */
     public static function saveDokanAdminProfileFields(int $user_id, array $data = []): void
     {
+        if (!\RM_PagBank\Helpers\AdminAccess::canManageSensitiveSettings()) {
+            return;
+        }
+
         $isVindi = \RM_PagBank\Helpers\SplitIdentity::isVindi();
         $metaKey = \RM_PagBank\Helpers\SplitIdentity::vendorMetaKey();
         $validatedKey = \RM_PagBank\Helpers\SplitIdentity::vendorValidatedMetaKey();

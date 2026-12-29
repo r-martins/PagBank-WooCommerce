@@ -69,11 +69,17 @@ use RM_PagBank\Connect\Gateway;
         <a href="<?php echo admin_url( 'admin.php?page=wc-settings&tab=checkout&section=rm-pagbank-recurring-settings' ) ?>#tab-recurring" class="nav-tab <?php echo $current_section === 'rm-pagbank-recurring' ? 'nav-tab-active' : '' ?>"><?php esc_html_e('Recorrência', 'pagbank-connect') ?></a>
         <a href="<?php echo admin_url( 'admin.php?page=wc-settings&tab=checkout&section=rm-pagbank-integrations' ) ?>#tab-integrations" class="nav-tab <?php echo $show_integrations ? 'nav-tab-active' : '' ?>"><?php esc_html_e('Integrações', 'pagbank-connect') ?></a>
     </nav>
+    <?php
+    $canManageSensitive = \RM_PagBank\Helpers\AdminAccess::canManageSensitiveSettings();
+    \RM_PagBank\Helpers\AdminAccess::sensitiveSettingsNotice();
+    ?>
     <?php if (!$show_integrations && $this->id === 'rm-pagbank'): ?>
+        <?php if ($canManageSensitive): ?>
         <h3><?php esc_html_e('Credenciais', 'pagbank-connect') ?></h3>
         <p><?php esc_html_e('Para utilizar o PB Integrações, você precisa obter (gratuitamente) suas credenciais connect.', 'pagbank-connect') ?></p>
         <a href="https://pbintegracoes.com/autorizar/?utm_source=wordpressadmin" onclick="window.open(this.href, '_blank'); return false;" class="button button-secondary"><?php esc_html_e('Obter Connect Key', 'pagbank-connect') ?></a>
         <a href="https://pbintegracoes.com/sandbox/?utm_source=wordpressadmin" onclick="window.open(this.href, '_blank'); return false;" class="button button-secondary"><?php esc_html_e('Obter Connect Key para Testes', 'pagbank-connect') ?></a>
+        <?php endif; ?>
         <a href="https://ajuda.pbintegracoes.com/hc/pt-br/?utm_source=wordpressadmin" target="_blank" class="button button-secondary" title="<?php esc_html_e('Ir para central de ajuda. Lá você pode encontrar resposta para a maioria dos problemas e perguntas, ou entrar em contato conosco.', 'pagbank-connect');?>"><?php esc_html_e('Obter ajuda', 'pagbank-connect') ?></a>
         <a href="<?php echo admin_url( 'admin.php?page=wc-settings&tab=shipping&section=rm_enviofacil' ) ?>" class="button button-secondary" title="<?php esc_html_e('Economize no Frete com Envio Fácil', 'pagbank-connect');?>"><?php esc_html_e('📦 Envio Fácil', 'pagbank-connect') ?></a>
     <?php endif; ?>
@@ -105,6 +111,7 @@ try{
     $adminEmail = wp_get_current_user()->user_email;
     $siteUrl = get_site_url();
     ?>
+    <?php if ($canManageSensitive): ?>
     <script type="text/javascript">
         // Listen for messages from the new window so we may help you to pre-fill the form
         window.addEventListener('message', (event) => {
@@ -136,6 +143,7 @@ try{
             }
         });
     </script>
+    <?php endif; ?>
     <?php if ($this->id === 'rm-pagbank'): ?>
         <script>
          const connect_key_status =  `<?php echo $this->connectKeyStatus() ?>`

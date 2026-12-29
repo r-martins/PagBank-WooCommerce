@@ -2720,6 +2720,13 @@ class Recurring
         $force_clear = isset($_GET['remove_sandbox_recurring']);
         // Force refresh if requested via URL
         if ($force_clear && $exists) {
+            $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+            if (
+                !\RM_PagBank\Helpers\AdminAccess::canManageSensitiveSettings()
+                || !wp_verify_nonce($nonce, \RM_PagBank\Helpers\AdminAccess::SANDBOX_CLEAR_NONCE)
+            ) {
+                return $exists;
+            }
             try {
                 $removed = self::removeSubscriptionSandbox($orders);
                 if ($removed) {

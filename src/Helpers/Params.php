@@ -7,6 +7,7 @@ use RM_PagBank\Connect;
 use RM_PagBank\Object\Address;
 use WC_Order;
 use WP_Error;
+use RM_PagBank\Helpers\OrderMeta;
 
 /**
  * Helper Params - used to extract information from order to build api requests
@@ -550,6 +551,77 @@ class Params
 		}
 		return false;
 	}
+
+    /**
+     * Reject a card installment count the shopper is not allowed to use.
+     *
+     * The checkout list is limited by the merchant and, for a recurring cart, to 1x.
+     * The posted value must match one of those plans. A missing plan must not continue
+     * as an interest-free charge.
+     *
+     * @param int           $selected
+     * @param float         $orderTotal
+     * @param string        $bin
+     * @param WC_Order|null $order
+     * @return void
+     * @throws Exception
+     */
+    public static function assertCardInstallmentsAllowed($selected, $orderTotal, $bin, $order = null): void
+    {
+        $selected = (int) $selected;
+        if ($selected < 1 || $selected > 18) {
+            throw new Exception(__('Número de parcelas inválido. Escolha uma opção disponível e tente novamente.', 'pagbank-connect'));
+        }
+
+        if (self::orderRequiresSingleInstallment($order) && $selected !== 1) {
+            throw new Exception(__('A primeira cobrança de uma assinatura deve ser à vista.', 'pagbank-connect'));
+        }
+
+        $max = self::getMaxInstallments();
+        if ($max !== false && $selected > (int) $max) {
+            throw new Exception(__('O número de parcelas escolhido não está disponível para esta loja.', 'pagbank-connect'));
+        }
+
+        if ($selected === 1) {
+            return;
+        }
+
+        $plans = self::getInstallments($orderTotal, $bin);
+        if (self::extractInstallment($plans, $selected) === false) {
+            throw new Exception(__('O número de parcelas escolhido não está disponível para este pedido.', 'pagbank-connect'));
+        }
+    }
+
+    /**
+     * Recurring initial charges are cash only, including order-pay when the cart is empty.
+     *
+     * @param WC_Order|null $order
+     * @return bool
+     */
+    public static function orderRequiresSingleInstallment($order = null): bool
+    {
+        $recurringHelper = new Recurring();
+        if ($recurringHelper->isCartRecurring()) {
+            return true;
+        }
+        if (!$order instanceof WC_Order) {
+            return false;
+        }
+        if (OrderMeta::get($order, '_recurring_initial')) {
+            return true;
+        }
+        foreach ($order->get_items() as $item) {
+            if (!is_object($item) || !method_exists($item, 'get_product')) {
+                continue;
+            }
+            $product = $item->get_product();
+            if ($product && $recurringHelper->isProductRecurring($product)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /**
      * Return if discount config value is a PERCENT or FIXED discount, or false if no discount is to be applied

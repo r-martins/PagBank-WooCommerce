@@ -11,7 +11,7 @@
  * Plugin Name:       PB Integrações (antigo PagBank Connect)
  * Plugin URI:        https://pbintegracoes.com
  * Description:       Integra seu WooCommerce com Vindi, PagBank e os melhores provedores de pagamento (com descontos nas taxas oficiais), e com suporte a PIX transparente, Recorrência e muito mais.
- * Version:           5.3.1
+ * Version:           5.3.2
  * Requires at least: 5.2
  * Tested up to:      7.2
  * Requires PHP:      7.4
@@ -34,7 +34,7 @@ use RM_PagBank\EnvioFacil;
 defined( 'ABSPATH' ) || die( 'No direct script access allowed!' );
 
 // Plugin constants.
-define( 'WC_PAGSEGURO_CONNECT_VERSION', '5.3.1' );
+define( 'WC_PAGSEGURO_CONNECT_VERSION', '5.3.2' );
 define( 'WC_PAGSEGURO_CONNECT_PLUGIN_FILE', __FILE__ );
 define( 'WC_PAGSEGURO_CONNECT_BASE_DIR', __DIR__ );
 define( 'WC_PAGSEGURO_CONNECT_TEMPLATES_DIR', WC_PAGSEGURO_CONNECT_BASE_DIR . '/src/templates/' );
@@ -88,16 +88,34 @@ add_action('admin_init', function() {
     );
     
     if ($is_integrations_page && isset($_POST['save']) && check_admin_referer('woocommerce-settings')) {
-        
+        if (!current_user_can('manage_woocommerce')) {
+            wp_die(esc_html__('Você não tem permissão para salvar estas configurações.', 'pagbank-connect'), 403);
+        }
+
         // Get all posted data first
         $integrations_settings = [];
         $fields = include WC_PAGSEGURO_CONNECT_BASE_DIR.'/admin/views/settings/dokan-split-fields.php';
         $fields = array_merge($fields, include WC_PAGSEGURO_CONNECT_BASE_DIR.'/admin/views/settings/wcbcf-fields.php');
+        $previous_integrations = get_option('woocommerce_rm-pagbank-integrations_settings', []);
+        if (!is_array($previous_integrations)) {
+            $previous_integrations = [];
+        }
+        $can_manage_split = \RM_PagBank\Helpers\AdminAccess::canManageSensitiveSettings();
+        $dokan_split_keys = \RM_PagBank\Helpers\AdminAccess::dokanSplitKeys();
         
         foreach ($fields as $key => $field) {
             // HTML form uses $key as name attribute, so we need to check $_POST[$key]
             // Skip title fields as they don't have values
             if ($field['type'] === 'title') {
+                continue;
+            }
+
+            // Split Dokan stays with administrators. A shop manager save must not
+            // clear these keys just because the disabled fields were not posted.
+            if (!$can_manage_split && in_array($key, $dokan_split_keys, true)) {
+                if (array_key_exists($key, $previous_integrations)) {
+                    $integrations_settings[$key] = $previous_integrations[$key];
+                }
                 continue;
             }
             

@@ -160,6 +160,12 @@ class CreditCard extends WC_Payment_Gateway_CC
     {
         $this->form_fields = include WC_PAGSEGURO_CONNECT_BASE_DIR . '/admin/views/settings/cc-fields.php';
         $this->adjustVindi3dsFormFields();
+        if (\RM_PagBank\Helpers\AdminAccess::shouldRestrictSettingsUi()) {
+            $this->form_fields = \RM_PagBank\Helpers\AdminAccess::withoutKeys(
+                $this->form_fields,
+                \RM_PagBank\Helpers\AdminAccess::cardSensitiveKeys()
+            );
+        }
     }
 
     /**
@@ -406,6 +412,17 @@ class CreditCard extends WC_Payment_Gateway_CC
                     
                 OrderMeta::set($order, 'card_last4', substr($ccNumber, -4), true);
                 OrderMeta::set($order, '_card_first_digits', substr($ccNumber, 0, 6), true);
+                try {
+                    \RM_PagBank\Helpers\Params::assertCardInstallmentsAllowed(
+                        (int) $installments,
+                        (float) $order->get_total(),
+                        (string) OrderMeta::get($order, '_card_first_digits'),
+                        $order
+                    );
+                } catch (\Exception $e) {
+                    wc_add_notice($e->getMessage(), 'error');
+                    return $this->failureResult($e->getMessage());
+                }
 
 
                 OrderMeta::set($order, '_card_encrypted', htmlspecialchars($_POST['rm-pagbank-card-encrypted'], ENT_QUOTES, 'UTF-8'), true);
@@ -484,7 +501,12 @@ class CreditCard extends WC_Payment_Gateway_CC
                 }
 
                 $method = new \RM_PagBank\Connect\Payments\CreditCard($order);
-                $params = $method->prepare();
+                try {
+                    $params = $method->prepare();
+                } catch (\Exception $e) {
+                    wc_add_notice($e->getMessage(), 'error');
+                    return $this->failureResult($e->getMessage());
+                }
                 break;
             case 'cc_token':
                 OrderMeta::set($order, '_card_encrypted', htmlspecialchars($_POST['rm-pagbank-card-encrypted'], ENT_QUOTES, 'UTF-8'), true);
@@ -602,7 +624,12 @@ class CreditCard extends WC_Payment_Gateway_CC
                     $order->set_payment_method(Connect::DOMAIN);
                     break;
                 }
-                $params = $method->prepare();
+                try {
+                    $params = $method->prepare();
+                } catch (\Exception $e) {
+                    wc_add_notice($e->getMessage(), 'error');
+                    return $this->failureResult($e->getMessage());
+                }
                 break;
             default:
                 wc_add_wp_error_notices(
@@ -627,7 +654,12 @@ class CreditCard extends WC_Payment_Gateway_CC
             $this->saveCcToken($order, $shouldSaveToken);
             if ($isVindi && $payment_method === 'cc') {
                 $method = new \RM_PagBank\Connect\Payments\CreditCard($order);
-                $params = $method->prepare();
+                try {
+                    $params = $method->prepare();
+                } catch (\Exception $e) {
+                    wc_add_notice($e->getMessage(), 'error');
+                    return $this->failureResult($e->getMessage());
+                }
             }
         }
 

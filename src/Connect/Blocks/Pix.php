@@ -88,7 +88,9 @@ final class Pix extends AbstractPaymentMethodType
             'supports'  => array_filter( $this->gateway->supports, [ $this->gateway, 'supports' ] ),
             'paymentUnavailable' => $this->gateway->paymentUnavailable(),
             'unavailableMessage' => $branding->paymentUnavailableBelowMinimumMessage(),
-            'instructions' => $this->gateway->get_option('pix_instructions'),
+            'instructions' => \RM_PagBank\Helpers\AdminAccess::sanitizePaymentInstructions(
+                $this->gateway->get_option('pix_instructions')
+            ),
             'expirationTime' => Params::convertMinutesToHumanTime((int)$this->gateway->get_option('pix_expiry_minutes')),
             'hasDiscount' => $this->gateway->get_option('pix_discount'),
             'discountText' => Params::getDiscountText('pix'),

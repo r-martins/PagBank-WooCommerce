@@ -15,13 +15,12 @@ Conheça a Nova Geração das nossas integrações com **Vindi e PagBank** (v. 5
 
 Veja mais detalhes no nosso **[site oficial](https://pbintegracoes.com/woocommerce/?utm_source=github-woo)**.
 
-### Novidades recentes (v. 5.3.1)
-* Correção: em assinatura no cartão, um segundo aviso de pagamento do mesmo pedido não avança de novo a próxima cobrança nem o vencimento do ciclo.
-* Assinante pode **antecipar ou adiar** a próxima cobrança (opcional); admin edita status/datas e vê o **histórico** da assinatura; atalhos rápidos de data.
-* Calendário de cobrança: manter o dia de vencimento do ciclo ou remarcar a partir do pagamento/retomada; retomada vencida cobra o ciclo devido.
-* Datas da assinatura exibidas no **fuso da loja** (gravação/processamento em GMT).
-* Ações de assinatura com nonce e validação de dono; só gestores editam o valor. (Reportado por Islan Ferreira — Lanzinx)
-* Correção do desconto do primeiro ciclo com WP Funnels após AJAX do checkout.
+### Novidades recentes (v. 5.3.2)
+* Correção: na página Pagar pedido, o botão Pagar pedido volta a enviar o pagamento em vez de ficar carregando.
+* Correção: no checkout em blocos, o boleto volta a exibir as instruções e o campo CPF/CNPJ.
+* Segurança: somente administradores alteram Connect Key, split, JavaScript da tela de sucesso, dados de risco e 3DS.
+* Segurança: o checkout só aceita o número de parcelas permitido pela loja; a primeira cobrança de assinatura permanece à vista.
+* Segurança: valores de split sanitizados no modal de detalhes do admin.
 
 Detalhes: seção *Changelog* em [`readme.txt`](readme.txt).
 

@@ -88,7 +88,9 @@ final class Boleto extends AbstractPaymentMethodType
             'supports'  => array_filter( $this->gateway->supports, [ $this->gateway, 'supports' ] ),
             'paymentUnavailable' => $this->gateway->paymentUnavailable(),
             'unavailableMessage' => $branding->paymentUnavailableBelowMinimumMessage(),
-            'instructions' => $this->gateway->get_option('boleto_instructions'),
+            'instructions' => \RM_PagBank\Helpers\AdminAccess::sanitizePaymentInstructions(
+                $this->gateway->get_option('boleto_instructions')
+            ),
             'expirationTime' => (int)$this->gateway->get_option('boleto_expiry_days'),
             'hasDiscount' => $this->gateway->get_option('boleto_discount'),
             'discountText' => Params::getDiscountText('boleto'),
