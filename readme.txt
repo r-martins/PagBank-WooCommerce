@@ -5,7 +5,7 @@ Donate link: https://github.com/sponsors/r-martins
 Requires at least: 4.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 5.3.1
+Stable tag: 5.3.2
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 Receba no PagBank, MercadoPago ou outro banco com PIX, Cartão de Crédito, Recorrência + Envio Fácil com Taxas Ainda Menores a partir de 0,60%.
@@ -232,9 +232,10 @@ Sim! Você pode [configurar descontos percentuais ou fixos](https://ajuda.pbinte
 
 = 5.3.2 =
 * Correção: na página Pagar pedido, o botão Pagar pedido volta a enviar o pagamento em vez de ficar carregando.
-* Segurança: somente administradores podem alterar a Connect Key, a divisão de pagamentos, o JavaScript e o redirecionamento da tela de sucesso, os dados enviados à análise de risco e as opções de 3DS. Gerentes de loja continuam com pedidos, assinaturas e as demais configurações.
+* Correção: no checkout em blocos, o boleto volta a exibir as instruções e o campo CPF/CNPJ.
+* Segurança: somente administradores podem alterar a Connect Key, a divisão de pagamentos, o JavaScript e o redirecionamento da tela de sucesso, os dados enviados à análise de risco e as opções de 3DS. Gerentes de loja continuam com pedidos, assinaturas e as demais configurações. Sugerido por Weliton Martins.
 * Segurança: as instruções de PIX e boleto no checkout em blocos passam pelo mesmo filtro do checkout clássico. O redirecionamento da tela de sucesso aceita apenas endereços http ou https.
-* Segurança: o checkout só aceita o número de parcelas permitido pela loja. A primeira cobrança de uma assinatura permanece à vista, e um plano inexistente não segue sem os juros do comprador.
+* Segurança: o checkout só aceita o número de parcelas permitido pela loja. A primeira cobrança de uma assinatura permanece à vista, e um plano inexistente não segue sem os juros do comprador. Reportado por Islan Ferreira (Lanzinx).
 * Segurança: sanitiza valores de split ao gravar e na exibição do modal de detalhes do split no admin (mitiga XSS armazenado em percentuais).
 
 = 5.3.1 =

@@ -2,7 +2,7 @@ import { registerPaymentMethod } from '@woocommerce/blocks-registry';
 import { getSetting } from '@woocommerce/settings';
 import { useEffect } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
-import { __, _n } from '@wordpress/i18n';
+import { sprintf, __, _n } from '@wordpress/i18n';
 
 import PaymentInstructions from './components/PaymentInstructions';
 import PaymentUnavailable from './components/PaymentUnavailable';
