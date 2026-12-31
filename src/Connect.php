@@ -505,7 +505,7 @@ class Connect
                 'uses_encrypted_card' => $caps->usesEncryptedCard(),
                 'has_3ds' => $caps->has3ds(),
             ],
-            'extra_fields' => class_exists('Extra_Checkout_Fields_For_Brazil'),
+            'extra_fields' => class_exists('Extra_Checkout_Fields_For_Brazil') || defined('CKBR_VERSION'),
             'block_checkout' => Functions::isBlockCheckoutInUse(),
             'enable_proxy' => Params::getConfig('enable_proxy', 'no'),
             'runtime' => [
